@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Platform Admin — RestroGo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="../assets/css/base.css"/>
+  <style>
+    :root { --bg:#04040c; --bg2:#0a0a16; --card:#10101e; --border:rgba(255,255,255,0.07); --text:#f0f0fa; --muted:#6868a0; --primary:#8b5cf6; }
+    body { background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; min-height:100vh; }
+
+    /* Admin nav */
+    .admin-nav {
+      position:fixed; top:0; left:0; right:0; z-index:100;
+      background:rgba(4,4,12,0.95); backdrop-filter:blur(16px);
+      border-bottom:1px solid var(--border);
+      display:flex; align-items:center; justify-content:space-between;
+      padding:14px 32px;
+    }
+    .admin-nav-logo { display:flex; align-items:center; gap:10px; font-size:18px; font-weight:800; }
+    .admin-badge { background:rgba(139,92,246,0.15); color:#a78bfa; border:1px solid rgba(139,92,246,0.3); padding:4px 12px; border-radius:20px; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:1px; }
+    .admin-nav-right { display:flex; align-items:center; gap:12px; font-size:14px; color:var(--muted); }
+
+    /* Main layout */
+    .admin-body { padding-top:64px; display:flex; }
+    .admin-sidebar {
+      width:220px; min-height:calc(100vh - 64px); background:var(--bg2);
+      border-right:1px solid var(--border);
+      display:flex; flex-direction:column;
+      position:fixed; top:64px; left:0; bottom:0;
+      padding:16px 10px;
+    }
+    .adm-link {
+      display:flex; align-items:center; gap:10px;
+      padding:10px 12px; border-radius:10px;
+      font-size:14px; font-weight:500; color:var(--muted);
+      text-decoration:none; transition:0.2s; cursor:pointer; border:none; background:none; width:100%; text-align:left;
+    }
+    .adm-link:hover, .adm-link.active { background:rgba(139,92,246,0.1); color:#a78bfa; }
+    .admin-main { margin-left:220px; flex:1; padding:32px; }
+
+    /* Stats */
+    .adm-stats { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:16px; margin-bottom:32px; }
+    .adm-stat  { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; }
+    .adm-stat-val { font-size:28px; font-weight:800; margin-bottom:4px; }
+    .adm-stat-lbl { font-size:13px; color:var(--muted); }
+    .adm-stat.trial   .adm-stat-val { color:#eab308; }
+    .adm-stat.active  .adm-stat-val { color:#22c55e; }
+    .adm-stat.expired .adm-stat-val { color:#ef4444; }
+    .adm-stat.total   .adm-stat-val { color:#a78bfa; }
+
+    /* Table */
+    .adm-section-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+    .adm-section-header h2 { font-size:18px; font-weight:700; }
+    .adm-search { padding:9px 16px; border-radius:50px; background:rgba(255,255,255,0.05); border:1px solid var(--border); color:var(--text); font-size:14px; width:260px; outline:none; }
+    .adm-search:focus { border-color:var(--primary); }
+    .adm-table-wrap { overflow-x:auto; border-radius:12px; border:1px solid var(--border); }
+    .adm-table { width:100%; border-collapse:collapse; font-size:14px; }
+    .adm-table th { background:var(--bg2); padding:12px 16px; text-align:left; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--muted); border-bottom:1px solid var(--border); white-space:nowrap; }
+    .adm-table td { padding:12px 16px; border-bottom:1px solid rgba(255,255,255,0.03); color:#ddd; vertical-align:middle; }
+    .adm-table tbody tr:hover { background:rgba(255,255,255,0.015); }
+    .adm-table tbody tr:last-child td { border-bottom:none; }
+
+    /* Status pills */
+    .status-pill { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:50px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; }
+    .status-pill.trial    { background:rgba(234,179,8,0.15);   color:#eab308; }
+    .status-pill.active   { background:rgba(34,197,94,0.15);   color:#22c55e; }
+    .status-pill.expired  { background:rgba(239,68,68,0.15);   color:#ef4444; }
+    .status-pill.suspended{ background:rgba(148,163,184,0.12); color:#94a3b8; }
+
+    /* Action buttons */
+    .adm-btn { padding:5px 12px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer; border:none; transition:0.2s; }
+    .adm-btn.activate   { background:rgba(34,197,94,0.15);  color:#22c55e; }
+    .adm-btn.activate:hover  { background:rgba(34,197,94,0.3); }
+    .adm-btn.suspend    { background:rgba(239,68,68,0.12);  color:#ef4444; }
+    .adm-btn.suspend:hover   { background:rgba(239,68,68,0.25); }
+    .adm-btn.view       { background:rgba(139,92,246,0.12); color:#a78bfa; }
+    .adm-btn.view:hover      { background:rgba(139,92,246,0.25); }
+
+    /* Login screen */
+    .admin-login-screen { display:flex; align-items:center; justify-content:center; min-height:100vh; padding:20px; }
+    .admin-login-card { background:var(--card); border:1px solid var(--border); border-radius:20px; padding:36px 32px; max-width:380px; width:100%; text-align:center; }
+    .admin-login-card h1 { font-size:22px; font-weight:800; margin:16px 0 6px; }
+    .admin-login-card p  { font-size:14px; color:var(--muted); margin-bottom:24px; }
+    .btn-admin-login {
+      width:100%; padding:13px; border-radius:50px; border:none;
+      background:var(--primary); color:#fff; font-size:15px; font-weight:700; cursor:pointer; margin-top:4px;
+    }
+    .f-group { text-align:left; margin-bottom:14px; }
+    .f-group label { display:block; font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:6px; }
+    .f-input { width:100%; padding:11px 14px; border-radius:10px; background:rgba(255,255,255,0.05); border:1px solid var(--border); color:var(--text); font-size:14px; outline:none; }
+    .f-input:focus { border-color:var(--primary); }
+
+    @media(max-width:768px) {
+      .admin-sidebar { display:none; }
+      .admin-main    { margin-left:0; padding:16px; padding-top:80px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Login Screen (shown until admin authenticated) -->
+<div class="admin-login-screen" id="adminLoginScreen">
+  <div class="admin-login-card">
+    <div style="font-size:48px">🔐</div>
+    <h1>Platform Admin</h1>
+    <p>Restricted access. Platform administrators only.</p>
+    <div class="f-group">
+      <label>Email</label>
+      <input type="email" id="adminEmail" class="f-input" placeholder="admin@restrogodemo.com"/>
+    </div>
+    <div class="f-group">
+      <label>Password</label>
+      <input type="password" id="adminPassword" class="f-input" placeholder="Admin password"/>
+    </div>
+    <div style="font-size:12px;color:#ef4444;min-height:18px;margin-bottom:8px;text-align:left" id="adminLoginErr"></div>
+    <button class="btn-admin-login" onclick="adminLogin()">Sign In to Admin Panel</button>
+    <p style="font-size:12px;color:var(--muted);margin-top:16px">
+      <a href="../index.html" style="color:#a78bfa">← Back to RestroGo</a>
+    </p>
+  </div>
+</div>
+
+<!-- Admin Dashboard (hidden until authenticated) -->
+<div id="adminDashboard" style="display:none">
+
+  <!-- Nav -->
+  <nav class="admin-nav">
+    <div class="admin-nav-logo">
+      <span>🍽️</span> RestroGo
+      <span class="admin-badge">Platform Admin</span>
+    </div>
+    <div class="admin-nav-right">
+      <span id="adminUserEmail"></span>
+      <button onclick="adminLogout()" style="background:none;border:1px solid rgba(255,255,255,0.1);color:var(--muted);padding:7px 14px;border-radius:8px;cursor:pointer;font-size:13px">Sign Out</button>
+    </div>
+  </nav>
+
+  <div class="admin-body">
+    <!-- Sidebar -->
+    <aside class="admin-sidebar">
+      <button class="adm-link active" data-tab="restaurants" onclick="showAdminTab('restaurants',this)">🏪 Restaurants</button>
+      <button class="adm-link" data-tab="trials"       onclick="showAdminTab('trials',this)">⏳ Trials</button>
+      <button class="adm-link" data-tab="subscriptions" onclick="showAdminTab('subscriptions',this)">💳 Subscriptions</button>
+      <button class="adm-link" data-tab="stats"        onclick="showAdminTab('stats',this)">📊 Platform Stats</button>
+    </aside>
+
+    <!-- Main -->
+    <main class="admin-main">
+
+      <!-- STATS -->
+      <div class="adm-stats" id="adminPlatformStats">
+        <div class="adm-stat total">   <div class="adm-stat-val" id="statTotal">—</div><div class="adm-stat-lbl">Total Restaurants</div></div>
+        <div class="adm-stat trial">   <div class="adm-stat-val" id="statTrial">—</div><div class="adm-stat-lbl">Active Trials</div></div>
+        <div class="adm-stat active">  <div class="adm-stat-val" id="statPaid">—</div><div class="adm-stat-lbl">Paid Subscriptions</div></div>
+        <div class="adm-stat expired"> <div class="adm-stat-val" id="statExpired">—</div><div class="adm-stat-lbl">Expired / Suspended</div></div>
+      </div>
+
+      <!-- RESTAURANTS TAB -->
+      <div id="tab-restaurants" class="admin-tab-content">
+        <div class="adm-section-header">
+          <h2>All Restaurants</h2>
+          <input type="search" id="restaurantSearch" class="adm-search" placeholder="🔍 Search by name or email..." oninput="filterRestaurants()"/>
+        </div>
+        <div class="adm-table-wrap">
+          <table class="adm-table">
+            <thead>
+              <tr>
+                <th>Business Name</th>
+                <th>Type</th>
+                <th>Owner Email</th>
+                <th>Status</th>
+                <th>Registered</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="restaurantsTableBody">
+              <tr><td colspan="6" style="text-align:center;padding:40px;color:var(--muted)">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TRIALS TAB -->
+      <div id="tab-trials" class="admin-tab-content" style="display:none">
+        <div class="adm-section-header"><h2>Active Trials</h2></div>
+        <div class="adm-table-wrap">
+          <table class="adm-table">
+            <thead>
+              <tr><th>Business</th><th>Owner</th><th>Trial Started</th><th>Expires</th><th>Days Left</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="trialsTableBody">
+              <tr><td colspan="6" style="text-align:center;padding:40px;color:var(--muted)">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SUBSCRIPTIONS TAB -->
+      <div id="tab-subscriptions" class="admin-tab-content" style="display:none">
+        <div class="adm-section-header"><h2>Subscriptions</h2></div>
+        <div class="adm-table-wrap">
+          <table class="adm-table">
+            <thead>
+              <tr><th>Business</th><th>Plan</th><th>Status</th><th>Updated</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="subscriptionsTableBody">
+              <tr><td colspan="5" style="text-align:center;padding:40px;color:var(--muted)">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PLATFORM STATS TAB -->
+      <div id="tab-stats" class="admin-tab-content" style="display:none">
+        <div class="adm-section-header"><h2>Platform Statistics</h2></div>
+        <div id="platformStatsDetail" style="color:var(--muted);font-size:14px">Loading platform data...</div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="../core/app-config.js"></script>
+<script src="../assets/js/utils.js"></script>
+<script>
+  let allTenants       = [];
+  let allTrials        = {};
+  let allSubscriptions = {};
+
+  /* ── AUTH ── */
+  if (!window.isFirebaseReady || !window.isFirebaseReady()) {
+    showLogin("⚠️ Firebase not connected or blocked offline. Check your internet connection.");
+  } else {
+    firebase.auth().onAuthStateChanged(async (user) => {
+      if (!user) { showLogin(); return; }
+
+      try {
+        const db   = firebase.database();
+        const snap = await db.ref(`platformAdmins/${user.uid}`).get();
+        if (!snap.val()) {
+          showLogin("Access denied. Not a platform admin.");
+          firebase.auth().signOut();
+          return;
+        }
+        showDashboard(user);
+        loadAllData();
+      } catch (err) {
+        console.error("Admin auth check error:", err);
+        showLogin("Could not verify admin access. Check database rules.");
+      }
+    });
+  }
+
+  function showLogin(msg = "") {
+    document.getElementById("adminLoginScreen").style.display = "flex";
+    document.getElementById("adminDashboard").style.display   = "none";
+    if (msg) document.getElementById("adminLoginErr").textContent = msg;
+  }
+  function showDashboard(user) {
+    document.getElementById("adminLoginScreen").style.display = "none";
+    document.getElementById("adminDashboard").style.display   = "block";
+    document.getElementById("adminUserEmail").textContent     = user.email;
+  }
+
+  async function adminLogin() {
+    if (!window.isFirebaseReady || !window.isFirebaseReady()) {
+      document.getElementById("adminLoginErr").textContent = "Firebase is not connected.";
+      return;
+    }
+    const email    = document.getElementById("adminEmail").value.trim();
+    const password = document.getElementById("adminPassword").value;
+    const errEl    = document.getElementById("adminLoginErr");
+    errEl.textContent = "";
+    if (!email || !password) { errEl.textContent = "Email and password required"; return; }
+    try {
+      await firebase.auth().signInWithEmailAndPassword(email, password);
+    } catch (err) {
+      const msgs = {
+        "auth/user-not-found":      "No admin account found.",
+        "auth/wrong-password":      "Incorrect password.",
+        "auth/invalid-credential":  "Invalid email or password.",
+        "auth/invalid-email":       "Invalid email.",
+        "auth/network-request-failed": "Network error. Check your internet connection."
+      };
+      errEl.textContent = msgs[err.code] || err.message;
+    }
+  }
+  function adminLogout() {
+    if (window.isFirebaseReady && window.isFirebaseReady()) {
+      firebase.auth().signOut();
+    }
+  }
+
+  /* ── LOAD DATA ── */
+  async function loadAllData() {
+    const db = firebase.database();
+
+    // Tenant directory
+    db.ref("tenantDirectory").on("value", (snap) => {
+      const data = snap.val() || {};
+      allTenants = Object.entries(data).map(([id, t]) => ({ id, ...t }));
+      renderRestaurantsTable(allTenants);
+      renderTrialsTable();
+      renderSubscriptionsTable();
+      updatePlatformStats();
+      renderPlatformStats();
+    });
+
+    // Trials
+    db.ref("trials").on("value", (snap) => {
+      allTrials = snap.val() || {};
+      renderTrialsTable();
+      updatePlatformStats();
+      renderPlatformStats();
+    });
+
+    // Subscriptions
+    db.ref("subscriptions").on("value", (snap) => {
+      allSubscriptions = snap.val() || {};
+      renderSubscriptionsTable();
+      updatePlatformStats();
+      renderPlatformStats();
+    });
+  }
+
+  function updatePlatformStats() {
+    const now     = Date.now();
+    const total   = allTenants.length;
+    const trials  = Object.values(allTrials).filter(t => t.status === "active" && t.expiresAt > now).length;
+    const paid    = allTenants.filter(t => t.status === "active" || t.status === "paid").length;
+    const expired = allTenants.filter(t => t.status === "expired" || t.status === "suspended").length;
+
+    document.getElementById("statTotal").textContent   = total;
+    document.getElementById("statTrial").textContent   = trials;
+    document.getElementById("statPaid").textContent    = paid;
+    document.getElementById("statExpired").textContent = expired;
+  }
+
+  function renderSubscriptionsTable() {
+    const body = document.getElementById("subscriptionsTableBody");
+    if (!body) return;
+    if (!allTenants.length) {
+      body.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:40px;color:var(--muted)">No restaurants found.</td></tr>`;
+      return;
+    }
+    body.innerHTML = allTenants.map(t => {
+      const sub = allSubscriptions[t.id] || {};
+      const plan = sub.plan || (t.status === "active" || t.status === "paid" ? "Growth" : "Trial");
+      const status = sub.status || t.status || "trial";
+      const updated = sub.updatedAt || t.createdAt;
+      return `<tr>
+        <td style="font-weight:700">${sanitize(t.businessName || t.id)}</td>
+        <td>${sanitize(plan)}</td>
+        <td><span class="status-pill ${status === 'paid' ? 'active' : status}">${sanitize(status)}</span></td>
+        <td style="color:var(--muted);font-size:12px">${updated ? formatDate(updated) : "—"}</td>
+        <td style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="adm-btn activate" onclick="assignPlan('${sanitize(t.id)}','Growth')">Set Growth</button>
+          <button class="adm-btn view" onclick="assignPlan('${sanitize(t.id)}','Pro')">Set Pro</button>
+        </td>
+      </tr>`;
+    }).join("");
+  }
+
+  function renderPlatformStats() {
+    const box = document.getElementById("platformStatsDetail");
+    if (!box) return;
+    const byType = {};
+    allTenants.forEach(t => {
+      const k = t.businessType || "other";
+      byType[k] = (byType[k] || 0) + 1;
+    });
+    const rows = Object.entries(byType)
+      .sort((a, b) => b[1] - a[1])
+      .map(([type, count]) => `
+        <div style="display:flex;justify-content:space-between;padding:10px 14px;background:var(--card);border:1px solid var(--border);border-radius:10px;">
+          <span style="text-transform:capitalize;color:#fff;font-weight:600;">${sanitize(type.replace(/-/g, " "))}</span>
+          <span style="color:#a78bfa;font-weight:700;">${count}</span>
+        </div>`).join("");
+    box.innerHTML = `
+      <div style="display:grid;gap:10px;max-width:460px;">
+        <div style="color:var(--text);font-weight:700;margin-bottom:4px;">Restaurants by Business Type</div>
+        ${rows || '<div style="color:var(--muted)">No restaurants registered yet.</div>'}
+      </div>`;
+  }
+
+  async function assignPlan(tenantId, plan) {
+    try {
+      const db = firebase.database();
+      await db.ref(`subscriptions/${tenantId}`).set({
+        plan,
+        status: "active",
+        updatedAt: Date.now()
+      });
+      await db.ref(`tenantDirectory/${tenantId}/status`).set("active");
+      Toast.success(`${plan} plan activated`);
+    } catch {
+      Toast.error("Failed to update subscription");
+    }
+  }
+
+  function renderRestaurantsTable(tenants) {
+    const body = document.getElementById("restaurantsTableBody");
+    if (!body) return;
+    if (!tenants.length) {
+      body.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--muted)">No restaurants registered yet.</td></tr>`;
+      return;
+    }
+    body.innerHTML = tenants.map(t => `
+      <tr>
+        <td style="font-weight:700">${sanitize(t.businessName || t.id)}</td>
+        <td style="color:var(--muted)">${sanitize(t.businessType || "—")}</td>
+        <td>${sanitize(t.ownerEmail || "—")}</td>
+        <td><span class="status-pill ${t.status || 'trial'}">${t.status || 'trial'}</span></td>
+        <td style="color:var(--muted);font-size:12px">${t.createdAt ? formatDate(t.createdAt) : "—"}</td>
+        <td style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="adm-btn view"    onclick="window.open('../owner.html?restaurant=${t.id}','_blank')">👁️ View</button>
+          ${t.status !== "active" ? `<button class="adm-btn activate" onclick="setTenantStatus('${t.id}','active')">✅ Activate</button>` : ""}
+          ${t.status !== "suspended" ? `<button class="adm-btn suspend" onclick="setTenantStatus('${t.id}','suspended')">🚫 Suspend</button>` : ""}
+        </td>
+      </tr>`).join("");
+  }
+
+  function renderTrialsTable() {
+    const body = document.getElementById("trialsTableBody");
+    if (!body) return;
+    const now    = Date.now();
+    const trials = Object.entries(allTrials);
+    if (!trials.length) {
+      body.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--muted)">No active trials.</td></tr>`;
+      return;
+    }
+    body.innerHTML = trials.map(([tenantId, trial]) => {
+      const tenant   = allTenants.find(t => t.id === tenantId) || {};
+      const daysLeft = Math.max(0, Math.ceil((trial.expiresAt - now) / 86400000));
+      const status   = trial.expiresAt > now ? "active" : "expired";
+      return `<tr>
+        <td style="font-weight:700">${sanitize(tenant.businessName || tenantId)}</td>
+        <td style="color:var(--muted)">${sanitize(tenant.ownerEmail || "—")}</td>
+        <td style="color:var(--muted);font-size:12px">${formatDate(trial.startedAt)}</td>
+        <td style="color:var(--muted);font-size:12px">${formatDate(trial.expiresAt)}</td>
+        <td><span class="status-pill ${status}" style="${daysLeft <= 3 ? 'color:#ef4444' : ''}">${daysLeft}d left</span></td>
+        <td><button class="adm-btn activate" onclick="extendTrial('${tenantId}')">+7 Days</button></td>
+      </tr>`;
+    }).join("");
+  }
+
+  function filterRestaurants() {
+    const q = document.getElementById("restaurantSearch")?.value.toLowerCase();
+    const filtered = allTenants.filter(t =>
+      (t.businessName || "").toLowerCase().includes(q) ||
+      (t.ownerEmail || "").toLowerCase().includes(q)
+    );
+    renderRestaurantsTable(filtered);
+  }
+
+  async function setTenantStatus(tenantId, status) {
+    try {
+      const db = firebase.database();
+      await db.ref(`tenantDirectory/${tenantId}/status`).set(status);
+      Toast.success(`Restaurant ${status}`);
+    } catch { Toast.error("Failed to update status"); }
+  }
+
+  async function extendTrial(tenantId) {
+    try {
+      const db   = firebase.database();
+      const snap = await db.ref(`trials/${tenantId}/expiresAt`).get();
+      const current = snap.val() || Date.now();
+      const newExp  = Math.max(current, Date.now()) + 7 * 24 * 60 * 60 * 1000;
+      await db.ref(`trials/${tenantId}`).update({ expiresAt: newExp, status: "active" });
+      Toast.success("Trial extended by 7 days");
+    } catch { Toast.error("Failed to extend trial"); }
+  }
+
+  function showAdminTab(tab, el) {
+    document.querySelectorAll(".admin-tab-content").forEach(t => t.style.display = "none");
+    document.getElementById(`tab-${tab}`).style.display = "block";
+    document.querySelectorAll(".adm-link").forEach(l => l.classList.remove("active"));
+    el.classList.add("active");
+  }
+</script>
+</body>
+</html>
