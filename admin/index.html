@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Platform Admin — RestroGo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="../assets/css/base.css"/>
+  <style>
+    :root { --bg:#04040c; --bg2:#0a0a16; --card:#10101e; --border:rgba(255,255,255,0.07); --text:#f0f0fa; --muted:#6868a0; --primary:#8b5cf6; }
+    body { background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; min-height:100vh; }
+
+    /* Admin nav */
+    .admin-nav {
+      position:fixed; top:0; left:0; right:0; z-index:100;
+      background:rgba(4,4,12,0.95); backdrop-filter:blur(16px);
+      border-bottom:1px solid var(--border);
+      display:flex; align-items:center; justify-content:space-between;
+      padding:14px 32px;
+    }
+    .admin-nav-logo { display:flex; align-items:center; gap:10px; font-size:18px; font-weight:800; }
+    .admin-badge { background:rgba(139,92,246,0.15); color:#a78bfa; border:1px solid rgba(139,92,246,0.3); padding:4px 12px; border-radius:20px; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:1px; }
+    .admin-nav-right { display:flex; align-items:center; gap:12px; font-size:14px; color:var(--muted); }
+
+    /* Main layout */
+    .admin-body { padding-top:64px; display:flex; }
+    .admin-sidebar {
+      width:220px; min-height:calc(100vh - 64px); background:var(--bg2);
+      border-right:1px solid var(--border);
+      display:flex; flex-direction:column; gap:4px;
+      position:fixed; top:64px; left:0; bottom:0;
+      padding:16px 10px;
+    }
+    .adm-link {
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+      padding:10px 12px; border-radius:10px;
+      font-size:14px; font-weight:500; color:var(--muted);
+      text-decoration:none; transition:0.2s; cursor:pointer; border:none; background:none; width:100%; text-align:left;
+    }
+    .adm-link:hover, .adm-link.active { background:rgba(139,92,246,0.1); color:#a78bfa; }
+    .adm-count-badge { background:rgba(234,179,8,0.2); color:#eab308; padding:2px 7px; border-radius:10px; font-size:11px; font-weight:700; }
+    .admin-main { margin-left:220px; flex:1; padding:32px; max-width:calc(100vw - 220px); box-sizing:border-box; }
+
+    /* Stats */
+    .adm-stats { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:16px; margin-bottom:28px; }
+    .adm-stat  { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; }
+    .adm-stat-val { font-size:28px; font-weight:800; margin-bottom:4px; }
+    .adm-stat-lbl { font-size:13px; color:var(--muted); }
+    .adm-stat.trial   .adm-stat-val { color:#eab308; }
+    .adm-stat.active  .adm-stat-val { color:#22c55e; }
+    .adm-stat.expired .adm-stat-val { color:#ef4444; }
+    .adm-stat.total   .adm-stat-val { color:#a78bfa; }
+
+    /* Cards & Panels */
+    .adm-panel { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; margin-bottom:20px; }
+    .adm-panel h3 { font-size:15px; font-weight:700; margin:0 0 14px; }
+    .adm-grid-2 { display:grid; grid-template-columns:1.2fr 1fr; gap:20px; margin-bottom:20px; }
+    .adm-form-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; align-items:end; }
+
+    /* Bulk action bar */
+    .bulk-bar {
+      display:none; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;
+      background:rgba(139,92,246,0.12); border:1px solid rgba(139,92,246,0.3);
+      border-radius:12px; padding:12px 16px; margin-bottom:14px;
+    }
+    .bulk-bar.show { display:flex; }
+    .bulk-actions { display:flex; gap:8px; flex-wrap:wrap; }
+
+    /* Table */
+    .adm-section-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:10px; }
+    .adm-section-header h2 { font-size:18px; font-weight:700; margin:0; }
+    .adm-search { padding:9px 16px; border-radius:50px; background:rgba(255,255,255,0.05); border:1px solid var(--border); color:var(--text); font-size:14px; width:260px; outline:none; }
+    .adm-search:focus { border-color:var(--primary); }
+    .adm-table-wrap { overflow-x:auto; border-radius:12px; border:1px solid var(--border); background:var(--card); }
+    .adm-table { width:100%; border-collapse:collapse; font-size:13px; }
+    .adm-table th { background:var(--bg2); padding:12px 14px; text-align:left; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--muted); border-bottom:1px solid var(--border); white-space:nowrap; }
+    .adm-table td { padding:12px 14px; border-bottom:1px solid rgba(255,255,255,0.04); color:#ddd; vertical-align:middle; }
+    .adm-table tbody tr:hover { background:rgba(255,255,255,0.02); }
+    .adm-table tbody tr:last-child td { border-bottom:none; }
+    .adm-subtext { font-size:11px; color:var(--muted); margin-top:2px; font-family:monospace; }
+
+    /* Status pills */
+    .status-pill { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:50px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; white-space:nowrap; }
+    .status-pill.trial, .status-pill.pending { background:rgba(234,179,8,0.15); color:#eab308; }
+    .status-pill.active, .status-pill.paid, .status-pill.approved, .status-pill.on { background:rgba(34,197,94,0.15); color:#22c55e; }
+    .status-pill.expired, .status-pill.unpaid, .status-pill.rejected, .status-pill.off { background:rgba(239,68,68,0.15); color:#ef4444; }
+    .status-pill.suspended { background:rgba(148,163,184,0.12); color:#94a3b8; }
+
+    /* Action buttons */
+    .adm-btn { padding:6px 11px; border-radius:7px; font-size:12px; font-weight:600; cursor:pointer; border:none; transition:0.2s; white-space:nowrap; }
+    .adm-btn.activate   { background:rgba(34,197,94,0.15);  color:#22c55e; }
+    .adm-btn.activate:hover  { background:rgba(34,197,94,0.3); }
+    .adm-btn.suspend    { background:rgba(239,68,68,0.12);  color:#ef4444; }
+    .adm-btn.suspend:hover   { background:rgba(239,68,68,0.25); }
+    .adm-btn.view       { background:rgba(139,92,246,0.15); color:#a78bfa; }
+    .adm-btn.view:hover      { background:rgba(139,92,246,0.28); }
+    .adm-btn.neutral    { background:rgba(255,255,255,0.08); color:#e2e8f0; }
+    .adm-btn.neutral:hover   { background:rgba(255,255,255,0.15); }
+
+    /* UPI Preview Box */
+    .upi-preview-box { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+    .upi-qr-frame { background:#fff; padding:10px; border-radius:12px; display:inline-flex; align-items:center; justify-content:center; min-width:130px; min-height:130px; }
+
+    /* Login screen */
+    .admin-login-screen { display:flex; align-items:center; justify-content:center; min-height:100vh; padding:20px; }
+    .admin-login-card { background:var(--card); border:1px solid var(--border); border-radius:20px; padding:36px 32px; max-width:380px; width:100%; text-align:center; }
+    .admin-login-card h1 { font-size:22px; font-weight:800; margin:16px 0 6px; }
+    .admin-login-card p  { font-size:14px; color:var(--muted); margin-bottom:24px; }
+    .btn-admin-login {
+      width:100%; padding:13px; border-radius:50px; border:none;
+      background:var(--primary); color:#fff; font-size:15px; font-weight:700; cursor:pointer; margin-top:4px;
+    }
+    .f-group { text-align:left; margin-bottom:14px; }
+    .f-group label { display:block; font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:6px; }
+    .f-input { width:100%; padding:10px 13px; border-radius:10px; background:rgba(255,255,255,0.05); border:1px solid var(--border); color:var(--text); font-size:14px; outline:none; box-sizing:border-box; }
+    .f-input:focus { border-color:var(--primary); }
+    select.f-input option { background:#10101e; color:#f0f0fa; }
+
+    @media(max-width:900px) {
+      .adm-grid-2 { grid-template-columns:1fr; }
+    }
+    @media(max-width:768px) {
+      .admin-sidebar { display:none; }
+      .admin-main    { margin-left:0; max-width:100vw; padding:16px; padding-top:80px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Login Screen -->
+<div class="admin-login-screen" id="adminLoginScreen">
+  <div class="admin-login-card">
+    <div style="font-size:48px">🔐</div>
+    <h1>Platform Admin</h1>
+    <p>Restricted access. Super Administrators only.</p>
+    <div class="f-group">
+      <label>Email</label>
+      <input type="email" id="adminEmail" class="f-input" placeholder="admin@restrogo.com"/>
+    </div>
+    <div class="f-group">
+      <label>Password</label>
+      <input type="password" id="adminPassword" class="f-input" placeholder="Admin password"/>
+    </div>
+    <div style="font-size:12px;color:#ef4444;min-height:18px;margin-bottom:8px;text-align:left" id="adminLoginErr"></div>
+    <button class="btn-admin-login" onclick="adminLogin()">Sign In to Admin Panel</button>
+    <p style="font-size:12px;color:var(--muted);margin-top:16px">
+      <a href="../index.html" style="color:#a78bfa">← Back to RestroGo</a>
+    </p>
+  </div>
+</div>
+
+<!-- Admin Dashboard -->
+<div id="adminDashboard" style="display:none">
+
+  <nav class="admin-nav">
+    <div class="admin-nav-logo">
+      <span>🍽️</span> RestroGo
+      <span class="admin-badge">Super Admin</span>
+    </div>
+    <div class="admin-nav-right">
+      <span id="adminUserEmail"></span>
+      <button onclick="adminLogout()" style="background:none;border:1px solid rgba(255,255,255,0.1);color:var(--muted);padding:7px 14px;border-radius:8px;cursor:pointer;font-size:13px">Sign Out</button>
+    </div>
+  </nav>
+
+  <div class="admin-body">
+    <aside class="admin-sidebar">
+      <button class="adm-link active" data-tab="restaurants" onclick="showAdminTab('restaurants',this)"><span>🏪 Restaurants</span></button>
+      <button class="adm-link" data-tab="payments" onclick="showAdminTab('payments',this)">
+        <span>💸 Payments (₹1,499)</span>
+        <span class="adm-count-badge" id="pendingPaymentsBadge" style="display:none">0</span>
+      </button>
+      <button class="adm-link" data-tab="subscriptions" onclick="showAdminTab('subscriptions',this)"><span>💳 Subscriptions</span></button>
+      <button class="adm-link" data-tab="trials" onclick="showAdminTab('trials',this)"><span>⏳ Trials</span></button>
+      <button class="adm-link" data-tab="stats" onclick="showAdminTab('stats',this)"><span>📊 Platform Stats</span></button>
+    </aside>
+
+    <main class="admin-main">
+
+      <!-- STATS -->
+      <div class="adm-stats" id="adminPlatformStats">
+        <div class="adm-stat total">   <div class="adm-stat-val" id="statTotal">—</div><div class="adm-stat-lbl">Total Restaurants</div></div>
+        <div class="adm-stat active">  <div class="adm-stat-val" id="statPaid">—</div><div class="adm-stat-lbl">Active Subscriptions</div></div>
+        <div class="adm-stat trial">   <div class="adm-stat-val" id="statTrial">—</div><div class="adm-stat-lbl">Active Trials</div></div>
+        <div class="adm-stat expired"> <div class="adm-stat-val" id="statExpired">—</div><div class="adm-stat-lbl">Expired / Site OFF</div></div>
+      </div>
+
+      <!-- RESTAURANTS TAB (PHASE 1: Individual Control + Bulk Selection) -->
+      <div id="tab-restaurants" class="admin-tab-content">
+        <div class="adm-section-header">
+          <h2>All Restaurants — Individual &amp; Bulk Control</h2>
+          <input type="search" id="restaurantSearch" class="adm-search" placeholder="🔍 Search name, email, or ID..." oninput="filterRestaurants()"/>
+        </div>
+
+        <div class="bulk-bar" id="restaurantBulkBar">
+          <div><strong id="selectedRestaurantsCount">0</strong> restaurant(s) selected</div>
+          <div class="bulk-actions">
+            <button class="adm-btn activate" onclick="bulkRestaurantAction('bulkActivate')">✅ Activate Selected (30 Days)</button>
+            <button class="adm-btn view" onclick="bulkRestaurantAction('bulkWebsiteOn')">🌐 Turn Website ON</button>
+            <button class="adm-btn suspend" onclick="bulkRestaurantAction('bulkExpire')">⛔ Deactivate / Expire Selected</button>
+            <button class="adm-btn neutral" onclick="clearRestaurantSelection()">Clear</button>
+          </div>
+        </div>
+
+        <div class="adm-table-wrap">
+          <table class="adm-table">
+            <thead>
+              <tr>
+                <th><input type="checkbox" id="selectAllRestaurants" onchange="toggleSelectAllRestaurants(this.checked)"/></th>
+                <th>Restaurant</th>
+                <th>Website</th>
+                <th>Subscription</th>
+                <th>Payment</th>
+                <th>Start Date</th>
+                <th>Expiry Date</th>
+                <th>Remaining</th>
+                <th>Controls</th>
+              </tr>
+            </thead>
+            <tbody id="restaurantsTableBody">
+              <tr><td colspan="9" style="text-align:center;padding:40px;color:var(--muted)">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PAYMENTS TAB (PHASE 2: ₹1,499 Manual UPI QR + UTR Approval + Bulk Approve) -->
+      <div id="tab-payments" class="admin-tab-content" style="display:none">
+        <div class="adm-grid-2">
+          <!-- Manual Payment Recording -->
+          <div class="adm-panel">
+            <h3>➕ Record Manual UPI Payment (₹1,499 / 30 Days)</h3>
+            <div class="adm-form-row">
+              <div class="f-group">
+                <label>Restaurant</label>
+                <select id="payTenantSelect" class="f-input"></select>
+              </div>
+              <div class="f-group">
+                <label>Amount (₹)</label>
+                <input type="number" id="payAmount" class="f-input" value="1499" min="1"/>
+              </div>
+              <div class="f-group">
+                <label>UTR / Transaction Ref *</label>
+                <input type="text" id="payUtr" class="f-input" placeholder="e.g. 412345678901"/>
+              </div>
+              <div class="f-group">
+                <label>Payment Date</label>
+                <input type="date" id="payDate" class="f-input"/>
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+              <button class="adm-btn activate" style="padding:10px 16px;" onclick="recordManualPayment(true)">✅ Record &amp; Approve (+30 Days)</button>
+              <button class="adm-btn view" style="padding:10px 16px;" onclick="recordManualPayment(false)">⏳ Save as Pending Verification</button>
+            </div>
+          </div>
+
+          <!-- UPI QR Config -->
+          <div class="adm-panel">
+            <h3>📲 Your UPI QR Settings (Shown to Owners)</h3>
+            <div class="upi-preview-box">
+              <div class="upi-qr-frame" id="adminUpiQrPreview"></div>
+              <div style="flex:1;min-width:190px;">
+                <div class="f-group">
+                  <label>UPI ID (VPA)</label>
+                  <input type="text" id="upiIdInput" class="f-input" placeholder="yourupi@okaxis"/>
+                </div>
+                <div class="f-group">
+                  <label>Payee Name</label>
+                  <input type="text" id="upiNameInput" class="f-input" value="RestroGo"/>
+                </div>
+                <button class="adm-btn view" style="padding:9px 14px;" onclick="saveUpiSettings()">💾 Save UPI QR</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="adm-section-header">
+          <h2>Payment Verification Records</h2>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select id="paymentFilterSelect" class="f-input" style="width:auto;padding:7px 12px;" onchange="renderPaymentsTable()">
+              <option value="ALL">All Payments</option>
+              <option value="PENDING">Pending Only</option>
+              <option value="APPROVED">Approved Only</option>
+              <option value="REJECTED">Rejected Only</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="bulk-bar" id="paymentBulkBar">
+          <div><strong id="selectedPaymentsCount">0</strong> payment(s) selected</div>
+          <div class="bulk-actions">
+            <button class="adm-btn activate" onclick="bulkApproveSelectedPayments()">✅ Verify &amp; Activate Selected Restaurants (30 Days)</button>
+            <button class="adm-btn neutral" onclick="clearPaymentSelection()">Clear</button>
+          </div>
+        </div>
+
+        <div class="adm-table-wrap">
+          <table class="adm-table">
+            <thead>
+              <tr>
+                <th><input type="checkbox" id="selectAllPayments" onchange="toggleSelectAllPayments(this.checked)"/></th>
+                <th>Restaurant</th>
+                <th>Amount</th>
+                <th>UTR</th>
+                <th>Payment Date</th>
+                <th>Approval Status</th>
+                <th>Admin ID</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="paymentsTableBody">
+              <tr><td colspan="8" style="text-align:center;padding:40px;color:var(--muted)">Loading payments...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SUBSCRIPTIONS TAB -->
+      <div id="tab-subscriptions" class="admin-tab-content" style="display:none">
+        <div class="adm-section-header"><h2>Subscriptions Overview (₹1,499 / 30 Days)</h2></div>
+        <div class="adm-table-wrap">
+          <table class="adm-table">
+            <thead>
+              <tr>
+                <th>Restaurant</th>
+                <th>Website</th>
+                <th>Status</th>
+                <th>Payment</th>
+                <th>Start Date</th>
+                <th>Expiry Date</th>
+                <th>Remaining Days</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="subscriptionsTableBody">
+              <tr><td colspan="8" style="text-align:center;padding:40px;color:var(--muted)">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TRIALS TAB -->
+      <div id="tab-trials" class="admin-tab-content" style="display:none">
+        <div class="adm-section-header"><h2>Restaurant Trials</h2></div>
+        <div class="adm-table-wrap">
+          <table class="adm-table">
+            <thead>
+              <tr><th>Business</th><th>Owner</th><th>Trial Started</th><th>Expires</th><th>Days Left</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="trialsTableBody">
+              <tr><td colspan="6" style="text-align:center;padding:40px;color:var(--muted)">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PLATFORM STATS TAB -->
+      <div id="tab-stats" class="admin-tab-content" style="display:none">
+        <div class="adm-section-header"><h2>Platform Statistics</h2></div>
+        <div id="platformStatsDetail" style="color:var(--muted);font-size:14px">Loading platform data...</div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-functions-compat.js"></script>
+<script src="../core/app-config.js"></script>
+<script src="../assets/js/utils.js"></script>
+<script>
+  const PLAN_AMOUNT = 1499;
+  const PLAN_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+
+  let currentAdminUser = null;
+  let allTenants       = [];
+  let allTrials        = {};
+  let allSubscriptions = {};
+  let allPayments      = {}; // { tenantId: { paymentId: {...} } }
+  let upiSettings      = { upiId: "", payeeName: "RestroGo", amount: PLAN_AMOUNT };
+  let selectedTenants  = new Set();
+  let selectedPayments = new Set(); // values: "tenantId::paymentId"
+
+  /* ── HELPERS ── */
+  function getEffectiveRecord(t) {
+    const sub   = allSubscriptions[t.id] || {};
+    const trial = allTrials[t.id] || {};
+    const now   = Date.now();
+
+    if (sub.status) {
+      const expiryDate = Number(sub.expiryDate) || 0;
+      const isExpiredByTime = expiryDate > 0 && expiryDate <= now;
+      const status = (sub.status === "ACTIVE" && isExpiredByTime) ? "EXPIRED" : sub.status;
+      const websiteEnabled = status === "ACTIVE" && sub.websiteEnabled !== false;
+      const daysLeft = expiryDate ? Math.max(0, Math.ceil((expiryDate - now) / 86400000)) : 0;
+      return {
+        websiteEnabled,
+        status,
+        paymentStatus: sub.paymentStatus || (status === "ACTIVE" ? "PAID" : "UNPAID"),
+        startDate: sub.startDate || null,
+        expiryDate: expiryDate || null,
+        daysLeft,
+        source: "subscription"
+      };
+    }
+
+    if (trial.expiresAt) {
+      const expiryDate = Number(trial.expiresAt);
+      const isExpired = expiryDate <= now || trial.status === "expired";
+      const status = isExpired ? "EXPIRED" : "TRIAL";
+      const websiteEnabled = !isExpired && t.status !== "suspended";
+      const daysLeft = Math.max(0, Math.ceil((expiryDate - now) / 86400000));
+      return {
+        websiteEnabled,
+        status,
+        paymentStatus: "TRIAL",
+        startDate: trial.startedAt || t.createdAt || null,
+        expiryDate,
+        daysLeft,
+        source: "trial"
+      };
+    }
+
+    const active = t.status !== "suspended" && t.status !== "expired";
+    return {
+      websiteEnabled: active,
+      status: active ? "ACTIVE" : "EXPIRED",
+      paymentStatus: "UNPAID",
+      startDate: t.createdAt || null,
+      expiryDate: null,
+      daysLeft: 0,
+      source: "legacy"
+    };
+  }
+
+  function renderAllViews() {
+    renderRestaurantsTable(getFilteredTenants());
+    renderSubscriptionsTable();
+    renderTrialsTable();
+    renderPaymentsTable();
+    populatePaymentTenantSelect();
+    updatePlatformStats();
+    renderPlatformStats();
+  }
+
+  /* ── AUTH ── */
+  if (!window.isFirebaseReady || !window.isFirebaseReady()) {
+    showLogin("⚠️ Firebase not connected or blocked offline. Check your internet connection.");
+  } else {
+    firebase.auth().onAuthStateChanged(async (user) => {
+      if (!user) { currentAdminUser = null; showLogin(); return; }
+
+      try {
+        const db   = firebase.database();
+        const snap = await db.ref(`platformAdmins/${user.uid}`).get();
+        if (snap.val() !== true) {
+          showLogin("Access denied. Not a platform Super Admin.");
+          firebase.auth().signOut();
+          return;
+        }
+        currentAdminUser = user;
+        showDashboard(user);
+        loadAllData();
+      } catch (err) {
+        console.error("Admin auth check error:", err);
+        showLogin("Could not verify admin access. Check database rules.");
+      }
+    });
+  }
+
+  function showLogin(msg = "") {
+    document.getElementById("adminLoginScreen").style.display = "flex";
+    document.getElementById("adminDashboard").style.display   = "none";
+    if (msg) document.getElementById("adminLoginErr").textContent = msg;
+  }
+
+  function showDashboard(user) {
+    document.getElementById("adminLoginScreen").style.display = "none";
+    document.getElementById("adminDashboard").style.display   = "block";
+    document.getElementById("adminUserEmail").textContent     = user.email;
+    const payDateEl = document.getElementById("payDate");
+    if (payDateEl && !payDateEl.value) payDateEl.value = formatLocalISODate(Date.now());
+  }
+
+  async function adminLogin() {
+    if (!window.isFirebaseReady || !window.isFirebaseReady()) {
+      document.getElementById("adminLoginErr").textContent = "Firebase is not connected.";
+      return;
+    }
+    const email    = document.getElementById("adminEmail").value.trim();
+    const password = document.getElementById("adminPassword").value;
+    const errEl    = document.getElementById("adminLoginErr");
+    errEl.textContent = "";
+    if (!email || !password) { errEl.textContent = "Email and password required"; return; }
+    try {
+      await firebase.auth().signInWithEmailAndPassword(email, password);
+    } catch (err) {
+      const msgs = {
+        "auth/user-not-found":      "No admin account found.",
+        "auth/wrong-password":      "Incorrect password.",
+        "auth/invalid-credential":  "Invalid email or password.",
+        "auth/invalid-email":       "Invalid email.",
+        "auth/network-request-failed": "Network error. Check your internet connection."
+      };
+      errEl.textContent = msgs[err.code] || err.message;
+    }
+  }
+
+  function adminLogout() {
+    if (window.isFirebaseReady && window.isFirebaseReady()) {
+      firebase.auth().signOut();
+    }
+  }
+
+  /* ── LOAD REALTIME DATA ── */
+  function loadAllData() {
+    const db = firebase.database();
+
+    db.ref("tenantDirectory").on("value", (snap) => {
+      const data = snap.val() || {};
+      allTenants = Object.entries(data)
+        .map(([id, t]) => ({ id, ...t }))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      renderAllViews();
+    });
+
+    db.ref("trials").on("value", (snap) => {
+      allTrials = snap.val() || {};
+      renderAllViews();
+    });
+
+    db.ref("subscriptions").on("value", (snap) => {
+      allSubscriptions = snap.val() || {};
+      renderAllViews();
+    });
+
+    db.ref("payments").on("value", (snap) => {
+      allPayments = snap.val() || {};
+      renderPaymentsTable();
+      updatePendingPaymentsBadge();
+    });
+
+    db.ref("platformSettings/upi").on("value", (snap) => {
+      const val = snap.val() || {};
+      upiSettings = {
+        upiId: val.upiId || "",
+        payeeName: val.payeeName || "RestroGo",
+        amount: Number(val.amount) || PLAN_AMOUNT
+      };
+      const idEl = document.getElementById("upiIdInput");
+      const nameEl = document.getElementById("upiNameInput");
+      if (idEl) idEl.value = upiSettings.upiId;
+      if (nameEl) nameEl.value = upiSettings.payeeName;
+      renderAdminUpiPreview();
+    });
+  }
+
+  /* ── BACKEND / SECURE RTDB EXECUTION ── */
+  async function runAdminAction(payload, fallbackFn) {
+    // Prefer backend Cloud Function when deployed; fallback to platformAdmin-guarded RTDB rules if not yet deployed
+    if (firebase.functions) {
+      try {
+        const fn = firebase.app().functions("asia-southeast1").httpsCallable("adminManageSubscription");
+        return await fn(payload);
+      } catch (err) {
+        const code = err && err.code ? String(err.code) : "";
+        if (code === "functions/permission-denied" || code === "functions/unauthenticated") {
+          throw err;
+        }
+        console.warn("Cloud Function unavailable, using Super Admin RTDB rules fallback:", err.message || err);
+      }
+    }
+    return await fallbackFn();
+  }
+
+  async function activateSingleRestaurantDirect(tenantId, paymentInfo = {}) {
+    const db = firebase.database();
+    const now = Date.now();
+    const expiryDate = now + PLAN_DURATION_MS;
+    const adminUid = currentAdminUser ? currentAdminUser.uid : "admin";
+
+    const updates = {};
+    updates[`subscriptions/${tenantId}`] = {
+      plan: "Monthly ₹1,499",
+      amount: Number(paymentInfo.amount) || PLAN_AMOUNT,
+      websiteEnabled: true,
+      status: "ACTIVE",
+      paymentStatus: "PAID",
+      startDate: now,
+      expiryDate,
+      lastPaymentId: paymentInfo.paymentId || null,
+      lastUtr: paymentInfo.utr || null,
+      updatedBy: adminUid,
+      updatedAt: now
+    };
+    updates[`tenants/${tenantId}/siteStatus`] = {
+      websiteEnabled: true,
+      subscriptionStatus: "ACTIVE",
+      expiresAt: expiryDate,
+      updatedAt: now
+    };
+    updates[`tenantDirectory/${tenantId}/status`] = "active";
+    await db.ref().update(updates);
+  }
+
+  async function toggleWebsite(tenantId, websiteEnabled) {
+    try {
+      await runAdminAction(
+        { action: "toggleWebsite", tenantId, websiteEnabled },
+        async () => {
+          const db = firebase.database();
+          const now = Date.now();
+          const sub = allSubscriptions[tenantId] || {};
+          const trial = allTrials[tenantId] || {};
+          const currentStatus = sub.status || (trial.expiresAt > now ? "TRIAL" : (websiteEnabled ? "ACTIVE" : "EXPIRED"));
+          const updates = {};
+          updates[`subscriptions/${tenantId}`] = {
+            plan: sub.plan || "Monthly ₹1,499",
+            amount: sub.amount || PLAN_AMOUNT,
+            websiteEnabled,
+            status: currentStatus,
+            paymentStatus: sub.paymentStatus || "UNPAID",
+            startDate: sub.startDate || now,
+            expiryDate: sub.expiryDate || trial.expiresAt || now,
+            updatedBy: currentAdminUser.uid,
+            updatedAt: now
+          };
+          updates[`tenants/${tenantId}/siteStatus`] = {
+            websiteEnabled,
+            subscriptionStatus: currentStatus,
+            expiresAt: sub.expiryDate || trial.expiresAt || now,
+            updatedAt: now
+          };
+          updates[`tenantDirectory/${tenantId}/status`] = websiteEnabled ? "active" : "suspended";
+          await db.ref().update(updates);
+        }
+      );
+      Toast.success(websiteEnabled ? "Website turned ON" : "Website turned OFF");
+    } catch (err) {
+      console.error(err);
+      Toast.error("Failed to toggle website");
+    }
+  }
+
+  async function setSubscriptionStatus(tenantId, status) {
+    try {
+      await runAdminAction(
+        { action: "setSubscriptionStatus", tenantId, status },
+        async () => {
+          if (status === "ACTIVE") {
+            await activateSingleRestaurantDirect(tenantId);
+            return;
+          }
+          const db = firebase.database();
+          const now = Date.now();
+          const sub = allSubscriptions[tenantId] || {};
+          const updates = {};
+          updates[`subscriptions/${tenantId}`] = {
+            ...sub,
+            plan: sub.plan || "Monthly ₹1,499",
+            amount: sub.amount || PLAN_AMOUNT,
+            websiteEnabled: false,
+            status: "EXPIRED",
+            paymentStatus: sub.paymentStatus || "UNPAID",
+            updatedBy: currentAdminUser.uid,
+            updatedAt: now
+          };
+          updates[`tenants/${tenantId}/siteStatus`] = {
+            websiteEnabled: false,
+            subscriptionStatus: "EXPIRED",
+            expiresAt: now,
+            updatedAt: now
+          };
+          updates[`tenantDirectory/${tenantId}/status`] = "expired";
+          await db.ref().update(updates);
+        }
+      );
+      Toast.success(status === "ACTIVE" ? "Subscription activated for 30 days" : "Subscription marked EXPIRED");
+    } catch (err) {
+      console.error(err);
+      Toast.error("Failed to update subscription status");
+    }
+  }
+
+  /* ── BULK RESTAURANT SELECTION ── */
+  function toggleSelectRestaurant(tenantId, checked) {
+    if (checked) selectedTenants.add(tenantId);
+    else selectedTenants.delete(tenantId);
+    updateRestaurantBulkBar();
+  }
+
+  function toggleSelectAllRestaurants(checked) {
+    const list = getFilteredTenants();
+    if (checked) list.forEach(t => selectedTenants.add(t.id));
+    else list.forEach(t => selectedTenants.delete(t.id));
+    renderRestaurantsTable(list);
+    updateRestaurantBulkBar();
+  }
+
+  function clearRestaurantSelection() {
+    selectedTenants.clear();
+    const allCb = document.getElementById("selectAllRestaurants");
+    if (allCb) allCb.checked = false;
+    renderRestaurantsTable(getFilteredTenants());
+    updateRestaurantBulkBar();
+  }
+
+  function updateRestaurantBulkBar() {
+    const bar = document.getElementById("restaurantBulkBar");
+    const cnt = document.getElementById("selectedRestaurantsCount");
+    if (cnt) cnt.textContent = selectedTenants.size;
+    if (bar) bar.classList.toggle("show", selectedTenants.size > 0);
+  }
+
+  async function bulkRestaurantAction(actionType) {
+    const ids = Array.from(selectedTenants);
+    if (!ids.length) return;
+    try {
+      if (actionType === "bulkActivate") {
+        await runAdminAction(
+          { action: "bulkActivate", tenantIds: ids },
+          async () => {
+            for (const tid of ids) await activateSingleRestaurantDirect(tid);
+          }
+        );
+        Toast.success(`Activated ${ids.length} restaurant(s) for 30 days`);
+      } else if (actionType === "bulkWebsiteOn") {
+        for (const tid of ids) await toggleWebsite(tid, true);
+      } else if (actionType === "bulkExpire") {
+        for (const tid of ids) await setSubscriptionStatus(tid, "EXPIRED");
+      }
+      clearRestaurantSelection();
+    } catch (err) {
+      console.error(err);
+      Toast.error("Bulk action failed");
+    }
+  }
+
+  /* ── PHASE 2: MANUAL PAYMENTS & UPI QR ── */
+  function renderAdminUpiPreview() {
+    const box = document.getElementById("adminUpiQrPreview");
+    if (!box) return;
+    if (!upiSettings.upiId) {
+      box.innerHTML = `<div style="font-size:12px;color:#555;text-align:center;padding:8px;">Enter UPI ID<br/>to preview QR</div>`;
+      return;
+    }
+    const upiUri = `upi://pay?pa=${encodeURIComponent(upiSettings.upiId)}&pn=${encodeURIComponent(upiSettings.payeeName || "RestroGo")}&am=${PLAN_AMOUNT}&cu=INR&tn=${encodeURIComponent("RestroGo Monthly Subscription")}`;
+    generateQR("adminUpiQrPreview", upiUri, 124);
+  }
+
+  async function saveUpiSettings() {
+    const upiId = document.getElementById("upiIdInput")?.value.trim();
+    const payeeName = document.getElementById("upiNameInput")?.value.trim() || "RestroGo";
+    if (!upiId || !upiId.includes("@")) {
+      Toast.error("Enter a valid UPI ID (e.g. name@okaxis)");
+      return;
+    }
+    try {
+      await firebase.database().ref("platformSettings/upi").set({
+        upiId,
+        payeeName,
+        amount: PLAN_AMOUNT,
+        updatedBy: currentAdminUser.uid,
+        updatedAt: Date.now()
+      });
+      Toast.success("UPI QR settings saved");
+    } catch (err) {
+      console.error(err);
+      Toast.error("Failed to save UPI settings");
+    }
+  }
+
+  function populatePaymentTenantSelect() {
+    const sel = document.getElementById("payTenantSelect");
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = allTenants.length
+      ? allTenants.map(t => `<option value="${sanitize(t.id)}">${sanitize(t.businessName || t.id)} (${sanitize(t.id)})</option>`).join("")
+      : `<option value="">No restaurants registered</option>`;
+    if (prev && allTenants.some(t => t.id === prev)) sel.value = prev;
+  }
+
+  async function recordManualPayment(approveImmediately) {
+    const tenantId = document.getElementById("payTenantSelect")?.value;
+    const amount   = Number(document.getElementById("payAmount")?.value) || PLAN_AMOUNT;
+    const utr      = document.getElementById("payUtr")?.value.trim();
+    const dateVal  = document.getElementById("payDate")?.value;
+
+    if (!tenantId) { Toast.error("Select a restaurant"); return; }
+    if (!utr || utr.length < 6) { Toast.error("Enter a valid UTR (min 6 characters)"); return; }
+
+    const paymentDate = dateVal ? new Date(dateVal + "T12:00:00").getTime() : Date.now();
+    const db = firebase.database();
+    const payId = `PAY-${Date.now().toString(36).toUpperCase()}`;
+
+    try {
+      await db.ref(`payments/${tenantId}/${payId}`).set({
+        restaurantId: tenantId,
+        amount,
+        utr,
+        paymentDate,
+        approvalStatus: approveImmediately ? "APPROVED" : "PENDING",
+        adminId: approveImmediately ? currentAdminUser.uid : null,
+        createdAt: Date.now(),
+        approvedAt: approveImmediately ? Date.now() : null
+      });
+
+      if (approveImmediately) {
+        await runAdminAction(
+          { action: "approvePayment", tenantId, paymentId: payId },
+          async () => {
+            await activateSingleRestaurantDirect(tenantId, { paymentId: payId, utr, amount });
+          }
+        );
+        Toast.success("Payment approved & 30-day subscription activated!");
+      } else {
+        Toast.success("Payment saved as Pending Verification");
+      }
+      document.getElementById("payUtr").value = "";
+    } catch (err) {
+      console.error(err);
+      Toast.error("Failed to save payment record");
+    }
+  }
+
+  async function approvePayment(tenantId, paymentId, utr, amount) {
+    try {
+      await runAdminAction(
+        { action: "approvePayment", tenantId, paymentId },
+        async () => {
+          const db = firebase.database();
+          const now = Date.now();
+          await db.ref(`payments/${tenantId}/${paymentId}`).update({
+            approvalStatus: "APPROVED",
+            adminId: currentAdminUser.uid,
+            approvedAt: now
+          });
+          await activateSingleRestaurantDirect(tenantId, { paymentId, utr, amount });
+        }
+      );
+      Toast.success("Payment verified & subscription activated for 30 days!");
+    } catch (err) {
+      console.error(err);
+      Toast.error("Failed to approve payment");
+    }
+  }
+
+  async function rejectPayment(tenantId, paymentId) {
+    try {
+      await runAdminAction(
+        { action: "rejectPayment", tenantId, paymentId },
+        async () => {
+          await firebase.database().ref(`payments/${tenantId}/${paymentId}`).update({
+            approvalStatus: "REJECTED",
+            adminId: currentAdminUser.uid,
+            rejectedAt: Date.now()
+          });
+        }
+      );
+      Toast.info("Payment rejected");
+    } catch (err) {
+      console.error(err);
+      Toast.error("Failed to reject payment");
+    }
+  }
+
+  function getFlatPayments() {
+    const list = [];
+    Object.entries(allPayments || {}).forEach(([tenantId, group]) => {
+      Object.entries(group || {}).forEach(([paymentId, p]) => {
+        list.push({ tenantId, paymentId, ...p });
+      });
+    });
+    return list.sort((a, b) => (b.createdAt || b.paymentDate || 0) - (a.createdAt || a.paymentDate || 0));
+  }
+
+  function updatePendingPaymentsBadge() {
+    const pendingCount = getFlatPayments().filter(p => p.approvalStatus === "PENDING").length;
+    const badge = document.getElementById("pendingPaymentsBadge");
+    if (badge) {
+      badge.textContent = pendingCount;
+      badge.style.display = pendingCount > 0 ? "inline-block" : "none";
+    }
+  }
+
+  function toggleSelectPayment(key, checked) {
+    if (checked) selectedPayments.add(key);
+    else selectedPayments.delete(key);
+    updatePaymentBulkBar();
+  }
+
+  function toggleSelectAllPayments(checked) {
+    const filter = document.getElementById("paymentFilterSelect")?.value || "ALL";
+    const list = getFlatPayments().filter(p => filter === "ALL" || p.approvalStatus === filter);
+    list.forEach(p => {
+      const k = `${p.tenantId}::${p.paymentId}`;
+      if (checked && p.approvalStatus === "PENDING") selectedPayments.add(k);
+      else if (!checked) selectedPayments.delete(k);
+    });
+    renderPaymentsTable();
+    updatePaymentBulkBar();
+  }
+
+  function clearPaymentSelection() {
+    selectedPayments.clear();
+    const cb = document.getElementById("selectAllPayments");
+    if (cb) cb.checked = false;
+    renderPaymentsTable();
+    updatePaymentBulkBar();
+  }
+
+  function updatePaymentBulkBar() {
+    const bar = document.getElementById("paymentBulkBar");
+    const cnt = document.getElementById("selectedPaymentsCount");
+    if (cnt) cnt.textContent = selectedPayments.size;
+    if (bar) bar.classList.toggle("show", selectedPayments.size > 0);
+  }
+
+  async function bulkApproveSelectedPayments() {
+    const keys = Array.from(selectedPayments);
+    if (!keys.length) return;
+    const flat = getFlatPayments();
+    let count = 0;
+    for (const k of keys) {
+      const [tenantId, paymentId] = k.split("::");
+      const p = flat.find(item => item.tenantId === tenantId && item.paymentId === paymentId);
+      if (p) {
+        await approvePayment(tenantId, paymentId, p.utr, p.amount);
+        count++;
+      }
+    }
+    clearPaymentSelection();
+    Toast.success(`Approved & activated ${count} restaurant(s)!`);
+  }
+
+  function renderPaymentsTable() {
+    const body = document.getElementById("paymentsTableBody");
+    if (!body) return;
+    const filter = document.getElementById("paymentFilterSelect")?.value || "ALL";
+    const list = getFlatPayments().filter(p => filter === "ALL" || p.approvalStatus === filter);
+
+    if (!list.length) {
+      body.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--muted)">No payment records found.</td></tr>`;
+      return;
+    }
+
+    body.innerHTML = list.map(p => {
+      const tenant = allTenants.find(t => t.id === p.tenantId) || {};
+      const key = `${p.tenantId}::${p.paymentId}`;
+      const isPending = p.approvalStatus === "PENDING";
+      const statusCls = (p.approvalStatus || "PENDING").toLowerCase();
+      return `<tr>
+        <td><input type="checkbox" ${selectedPayments.has(key) ? "checked" : ""} ${!isPending ? "disabled" : ""} onchange="toggleSelectPayment('${sanitize(key)}', this.checked)"/></td>
+        <td>
+          <div style="font-weight:700">${sanitize(tenant.businessName || p.tenantId)}</div>
+          <div class="adm-subtext">${sanitize(p.tenantId)}</div>
+        </td>
+        <td style="font-weight:700">₹${Number(p.amount || PLAN_AMOUNT).toLocaleString("en-IN")}</td>
+        <td><code>${sanitize(p.utr || "—")}</code></td>
+        <td style="color:var(--muted);font-size:12px">${p.paymentDate ? formatDate(p.paymentDate) : "—"}</td>
+        <td><span class="status-pill ${statusCls}">${sanitize(p.approvalStatus || "PENDING")}</span></td>
+        <td style="font-size:11px;color:var(--muted);font-family:monospace">${sanitize(p.adminId || "—")}</td>
+        <td style="display:flex;gap:6px;flex-wrap:wrap;">
+          ${isPending ? `<button class="adm-btn activate" onclick="approvePayment('${sanitize(p.tenantId)}','${sanitize(p.paymentId)}','${sanitize(p.utr || "")}',${Number(p.amount) || PLAN_AMOUNT})">✅ Approve</button>` : ""}
+          ${isPending ? `<button class="adm-btn suspend" onclick="rejectPayment('${sanitize(p.tenantId)}','${sanitize(p.paymentId)}')">❌ Reject</button>` : ""}
+          ${!isPending ? `<span style="color:var(--muted);font-size:12px">Verified</span>` : ""}
+        </td>
+      </tr>`;
+    }).join("");
+  }
+
+  /* ── RENDER STATS & TABLES ── */
+  function updatePlatformStats() {
+    let activePaid = 0;
+    let activeTrials = 0;
+    let expiredOrOff = 0;
+
+    allTenants.forEach(t => {
+      const eff = getEffectiveRecord(t);
+      if (!eff.websiteEnabled || eff.status === "EXPIRED") {
+        expiredOrOff++;
+      } else if (eff.status === "TRIAL") {
+        activeTrials++;
+      } else if (eff.status === "ACTIVE") {
+        activePaid++;
+      }
+    });
+
+    document.getElementById("statTotal").textContent   = allTenants.length;
+    document.getElementById("statPaid").textContent    = activePaid;
+    document.getElementById("statTrial").textContent   = activeTrials;
+    document.getElementById("statExpired").textContent = expiredOrOff;
+  }
+
+  function getFilteredTenants() {
+    const q = (document.getElementById("restaurantSearch")?.value || "").toLowerCase().trim();
+    if (!q) return allTenants;
+    return allTenants.filter(t =>
+      (t.businessName || "").toLowerCase().includes(q) ||
+      (t.ownerEmail || "").toLowerCase().includes(q) ||
+      (t.id || "").toLowerCase().includes(q)
+    );
+  }
+
+  function filterRestaurants() {
+    renderRestaurantsTable(getFilteredTenants());
+  }
+
+  function renderRestaurantsTable(tenants) {
+    const body = document.getElementById("restaurantsTableBody");
+    if (!body) return;
+    if (!tenants.length) {
+      body.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--muted)">No restaurants found.</td></tr>`;
+      return;
+    }
+
+    body.innerHTML = tenants.map(t => {
+      const eff = getEffectiveRecord(t);
+      const webPill = eff.websiteEnabled
+        ? `<span class="status-pill on">ON</span>`
+        : `<span class="status-pill off">OFF</span>`;
+      const subPill = `<span class="status-pill ${eff.status.toLowerCase()}">${eff.status}</span>`;
+      const payPill = `<span class="status-pill ${eff.paymentStatus.toLowerCase()}">${eff.paymentStatus}</span>`;
+      const remText = eff.expiryDate
+        ? (eff.daysLeft > 0 ? `<strong style="color:${eff.daysLeft <= 3 ? "#eab308" : "#22c55e"}">${eff.daysLeft}d left</strong>` : `<span style="color:#ef4444">0d (Expired)</span>`)
+        : "—";
+
+      return `
+      <tr>
+        <td><input type="checkbox" ${selectedTenants.has(t.id) ? "checked" : ""} onchange="toggleSelectRestaurant('${sanitize(t.id)}', this.checked)"/></td>
+        <td>
+          <div style="font-weight:700">${sanitize(t.businessName || t.id)}</div>
+          <div class="adm-subtext">${sanitize(t.ownerEmail || "—")} · ${sanitize(t.id)}</div>
+        </td>
+        <td>${webPill}</td>
+        <td>${subPill}</td>
+        <td>${payPill}</td>
+        <td style="color:var(--muted);font-size:12px">${eff.startDate ? formatDate(eff.startDate) : "—"}</td>
+        <td style="color:var(--muted);font-size:12px">${eff.expiryDate ? formatDate(eff.expiryDate) : "—"}</td>
+        <td>${remText}</td>
+        <td style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="adm-btn ${eff.websiteEnabled ? "suspend" : "activate"}" onclick="toggleWebsite('${sanitize(t.id)}', ${!eff.websiteEnabled})">
+            ${eff.websiteEnabled ? "Turn OFF" : "Turn ON"}
+          </button>
+          ${eff.status !== "ACTIVE"
+            ? `<button class="adm-btn activate" onclick="setSubscriptionStatus('${sanitize(t.id)}','ACTIVE')">✅ Activate 30d</button>`
+            : `<button class="adm-btn suspend" onclick="setSubscriptionStatus('${sanitize(t.id)}','EXPIRED')">⏳ Expire</button>`}
+          <button class="adm-btn view" onclick="window.open('../owner.html?restaurant=${encodeURIComponent(t.id)}','_blank')">👁️ Owner</button>
+          <button class="adm-btn neutral" onclick="window.open('../menu.html?restaurant=${encodeURIComponent(t.id)}','_blank')">🌐 Site</button>
+        </td>
+      </tr>`;
+    }).join("");
+  }
+
+  function renderSubscriptionsTable() {
+    const body = document.getElementById("subscriptionsTableBody");
+    if (!body) return;
+    if (!allTenants.length) {
+      body.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--muted)">No restaurants found.</td></tr>`;
+      return;
+    }
+    body.innerHTML = allTenants.map(t => {
+      const eff = getEffectiveRecord(t);
+      return `<tr>
+        <td>
+          <div style="font-weight:700">${sanitize(t.businessName || t.id)}</div>
+          <div class="adm-subtext">${sanitize(t.id)}</div>
+        </td>
+        <td><span class="status-pill ${eff.websiteEnabled ? "on" : "off"}">${eff.websiteEnabled ? "ON" : "OFF"}</span></td>
+        <td><span class="status-pill ${eff.status.toLowerCase()}">${eff.status}</span></td>
+        <td><span class="status-pill ${eff.paymentStatus.toLowerCase()}">${eff.paymentStatus}</span></td>
+        <td style="color:var(--muted);font-size:12px">${eff.startDate ? formatDate(eff.startDate) : "—"}</td>
+        <td style="color:var(--muted);font-size:12px">${eff.expiryDate ? formatDate(eff.expiryDate) : "—"}</td>
+        <td>${eff.expiryDate ? `${eff.daysLeft} days` : "—"}</td>
+        <td style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="adm-btn activate" onclick="setSubscriptionStatus('${sanitize(t.id)}','ACTIVE')">✅ Activate 30d (₹1,499)</button>
+          <button class="adm-btn suspend" onclick="setSubscriptionStatus('${sanitize(t.id)}','EXPIRED')">⛔ Expire</button>
+        </td>
+      </tr>`;
+    }).join("");
+  }
+
+  function renderTrialsTable() {
+    const body = document.getElementById("trialsTableBody");
+    if (!body) return;
+    const now    = Date.now();
+    const trials = Object.entries(allTrials);
+    if (!trials.length) {
+      body.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--muted)">No trials recorded.</td></tr>`;
+      return;
+    }
+    body.innerHTML = trials.map(([tenantId, trial]) => {
+      const tenant   = allTenants.find(t => t.id === tenantId) || {};
+      const daysLeft = Math.max(0, Math.ceil((trial.expiresAt - now) / 86400000));
+      const status   = trial.expiresAt > now ? "active" : "expired";
+      return `<tr>
+        <td style="font-weight:700">${sanitize(tenant.businessName || tenantId)}</td>
+        <td style="color:var(--muted)">${sanitize(tenant.ownerEmail || "—")}</td>
+        <td style="color:var(--muted);font-size:12px">${trial.startedAt ? formatDate(trial.startedAt) : "—"}</td>
+        <td style="color:var(--muted);font-size:12px">${trial.expiresAt ? formatDate(trial.expiresAt) : "—"}</td>
+        <td><span class="status-pill ${status}" style="${daysLeft <= 3 ? "color:#ef4444" : ""}">${daysLeft}d left</span></td>
+        <td><button class="adm-btn activate" onclick="extendTrial('${sanitize(tenantId)}')">+7 Days</button></td>
+      </tr>`;
+    }).join("");
+  }
+
+  function renderPlatformStats() {
+    const box = document.getElementById("platformStatsDetail");
+    if (!box) return;
+    const byType = {};
+    allTenants.forEach(t => {
+      const k = t.businessType || "other";
+      byType[k] = (byType[k] || 0) + 1;
+    });
+    const approvedRevenue = getFlatPayments()
+      .filter(p => p.approvalStatus === "APPROVED")
+      .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+
+    const rows = Object.entries(byType)
+      .sort((a, b) => b[1] - a[1])
+      .map(([type, count]) => `
+        <div style="display:flex;justify-content:space-between;padding:10px 14px;background:var(--card);border:1px solid var(--border);border-radius:10px;">
+          <span style="text-transform:capitalize;color:#fff;font-weight:600;">${sanitize(type.replace(/-/g, " "))}</span>
+          <span style="color:#a78bfa;font-weight:700;">${count}</span>
+        </div>`).join("");
+
+    box.innerHTML = `
+      <div style="display:grid;gap:12px;max-width:480px;">
+        <div style="display:flex;justify-content:space-between;padding:14px 16px;background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.25);border-radius:12px;">
+          <span style="color:#fff;font-weight:700;">Verified Subscription Revenue</span>
+          <span style="color:#22c55e;font-weight:800;font-size:18px;">₹${approvedRevenue.toLocaleString("en-IN")}</span>
+        </div>
+        <div style="color:var(--text);font-weight:700;margin-top:6px;">Restaurants by Business Type</div>
+        ${rows || '<div style="color:var(--muted)">No restaurants registered yet.</div>'}
+      </div>`;
+  }
+
+  async function extendTrial(tenantId) {
+    try {
+      const db   = firebase.database();
+      const now  = Date.now();
+      const snap = await db.ref(`trials/${tenantId}/expiresAt`).get();
+      const current = snap.val() || now;
+      const newExp  = Math.max(current, now) + 7 * 24 * 60 * 60 * 1000;
+      await db.ref(`trials/${tenantId}`).update({ expiresAt: newExp, status: "active" });
+      await db.ref(`tenants/${tenantId}/siteStatus`).set({
+        websiteEnabled: true,
+        subscriptionStatus: "trial",
+        expiresAt: newExp,
+        updatedAt: now
+      });
+      await db.ref(`tenantDirectory/${tenantId}/status`).set("trial");
+      Toast.success("Trial extended by 7 days");
+    } catch (err) {
+      console.error(err);
+      Toast.error("Failed to extend trial");
+    }
+  }
+
+  function showAdminTab(tab, el) {
+    document.querySelectorAll(".admin-tab-content").forEach(t => t.style.display = "none");
+    document.getElementById(`tab-${tab}`).style.display = "block";
+    document.querySelectorAll(".adm-link").forEach(l => l.classList.remove("active"));
+    el.classList.add("active");
+    if (tab === "payments") renderAdminUpiPreview();
+  }
+</script>
+</body>
+</html>

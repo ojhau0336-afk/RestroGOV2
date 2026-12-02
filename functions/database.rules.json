@@ -1,0 +1,101 @@
+{
+  "rules": {
+    "tenants": {
+      "$tenantId": {
+        "profile": {
+          ".read": true,
+          ".write": "auth != null && root.child('userAccess').child(auth.uid).child($tenantId).val() === 'owner'"
+        },
+        "config": {
+          ".read": true,
+          ".write": "auth != null && root.child('userAccess').child(auth.uid).child($tenantId).val() === 'owner'"
+        },
+        "siteStatus": {
+          ".read": true,
+          ".write": "auth != null && (root.child('platformAdmins').child(auth.uid).val() === true || (!data.exists() && root.child('userAccess').child(auth.uid).child($tenantId).val() === 'owner' && newData.child('websiteEnabled').val() === true && newData.child('subscriptionStatus').val() === 'trial' && newData.child('expiresAt').isNumber() && newData.child('expiresAt').val() <= (now + 1296000000)))"
+        },
+        "menu": {
+          ".read": true,
+          ".write": "auth != null && root.child('userAccess').child(auth.uid).child($tenantId).val() !== null",
+          "$itemId": {
+            ".validate": "newData.hasChildren(['name','price','cat']) && newData.child('name').isString() && newData.child('price').isNumber() && newData.child('price').val() >= 0"
+          }
+        },
+        "tables": {
+          ".read": true,
+          ".write": "auth != null && root.child('userAccess').child(auth.uid).child($tenantId).val() === 'owner'"
+        },
+        "orders": {
+          ".read": "auth != null && root.child('userAccess').child(auth.uid).child($tenantId).val() !== null",
+          ".indexOn": ["createdAt", "status"],
+          "$orderId": {
+            ".write": "(!data.exists() && newData.child('status').val() === 'new') || (auth != null && root.child('userAccess').child(auth.uid).child($tenantId).val() !== null)",
+            ".validate": "newData.hasChildren(['orderId','items','total','status','createdAt','tenantId']) && newData.child('tenantId').val() === $tenantId && newData.child('total').isNumber() && newData.child('total').val() >= 0 && newData.child('status').val().matches(/^(new|preparing|ready|completed)$/)"
+          }
+        },
+        "staff": {
+          ".read": "auth != null && root.child('userAccess').child(auth.uid).child($tenantId).val() === 'owner'",
+          ".write": "auth != null && root.child('userAccess').child(auth.uid).child($tenantId).val() === 'owner'"
+        }
+      }
+    },
+
+    "userAccess": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$tenantId": {
+          ".write": "auth != null && auth.uid === $uid && !root.child('tenants').child($tenantId).exists()"
+        }
+      }
+    },
+
+    "subscriptions": {
+      ".read": "auth != null && root.child('platformAdmins').child(auth.uid).val() === true",
+      "$tenantId": {
+        ".read": "auth != null && (root.child('userAccess').child(auth.uid).child($tenantId).val() === 'owner' || root.child('platformAdmins').child(auth.uid).val() === true)",
+        ".write": "auth != null && root.child('platformAdmins').child(auth.uid).val() === true",
+        ".validate": "newData.hasChildren(['status','paymentStatus','websiteEnabled']) && newData.child('status').val().matches(/^(ACTIVE|EXPIRED|TRIAL)$/) && newData.child('paymentStatus').val().matches(/^(PAID|PENDING|UNPAID|TRIAL)$/) && newData.child('websiteEnabled').isBoolean()"
+      }
+    },
+
+    "trials": {
+      ".read": "auth != null && root.child('platformAdmins').child(auth.uid).val() === true",
+      "$tenantId": {
+        ".read": "auth != null && (root.child('userAccess').child(auth.uid).child($tenantId).val() === 'owner' || root.child('platformAdmins').child(auth.uid).val() === true)",
+        ".write": "auth != null && (root.child('platformAdmins').child(auth.uid).val() === true || (!data.exists() && root.child('userAccess').child(auth.uid).child($tenantId).val() === 'owner' && newData.child('expiresAt').isNumber() && newData.child('expiresAt').val() <= (now + 1296000000)))"
+      }
+    },
+
+    "payments": {
+      ".read": "auth != null && root.child('platformAdmins').child(auth.uid).val() === true",
+      "$tenantId": {
+        ".read": "auth != null && (root.child('platformAdmins').child(auth.uid).val() === true || root.child('userAccess').child(auth.uid).child($tenantId).val() === 'owner')",
+        "$paymentId": {
+          ".write": "auth != null && (root.child('platformAdmins').child(auth.uid).val() === true || (!data.exists() && root.child('userAccess').child(auth.uid).child($tenantId).val() === 'owner' && newData.child('approvalStatus').val() === 'PENDING' && newData.child('amount').val() === 1499 && newData.child('restaurantId').val() === $tenantId))",
+          ".validate": "newData.hasChildren(['restaurantId','amount','utr','paymentDate','approvalStatus']) && newData.child('restaurantId').val() === $tenantId && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('utr').isString() && newData.child('utr').val().length >= 6 && newData.child('approvalStatus').val().matches(/^(PENDING|APPROVED|REJECTED)$/)"
+        }
+      }
+    },
+
+    "platformSettings": {
+      "upi": {
+        ".read": true,
+        ".write": "auth != null && root.child('platformAdmins').child(auth.uid).val() === true"
+      }
+    },
+
+    "tenantDirectory": {
+      ".read": "auth != null && root.child('platformAdmins').child(auth.uid).val() === true",
+      "$tenantId": {
+        ".write": "auth != null && (root.child('platformAdmins').child(auth.uid).val() === true || (!data.exists() && root.child('userAccess').child(auth.uid).child($tenantId).val() === 'owner'))"
+      }
+    },
+
+    "platformAdmins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      },
+      ".write": false
+    }
+  }
+}
