@@ -334,7 +334,9 @@
       });
       await db.ref(`tenants/${tenantId}/tables`).set(tablesObj);
 
-      // 6. Create pending payment record (no trial — redirect to pay)
+      // 6. siteStatus — pending payment
+      const now = Date.now();
+
       await db.ref(`tenants/${tenantId}/siteStatus`).set({
         websiteEnabled:     false,
         subscriptionStatus: "PENDING_PAYMENT",
