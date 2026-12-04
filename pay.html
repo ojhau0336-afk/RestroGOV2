@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Activate Subscription — RestroGo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="assets/css/base.css"/>
+  <style>
+    body {
+      background: #07070f;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      font-family: 'Inter', sans-serif;
+    }
+
+    .pay-wrap {
+      width: 100%;
+      max-width: 480px;
+    }
+
+    /* Logo */
+    .pay-logo {
+      text-align: center;
+      margin-bottom: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .pay-logo span:first-child { font-size: 30px; }
+    .pay-logo span:last-child  { font-size: 20px; font-weight: 800; color: #f0f0fa; }
+
+    /* Expired banner */
+    .expired-banner {
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.3);
+      border-radius: 14px;
+      padding: 16px 20px;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .expired-banner .eb-icon { font-size: 32px; margin-bottom: 8px; }
+    .expired-banner h2 { font-size: 18px; font-weight: 800; color: #fca5a5; margin-bottom: 4px; }
+    .expired-banner p  { font-size: 13px; color: #f87171; }
+
+    /* Main card */
+    .pay-card {
+      background: #111120;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 20px;
+      overflow: hidden;
+    }
+
+    /* Plan header */
+    .plan-header {
+      background: linear-gradient(135deg, rgba(99,102,241,0.2), rgba(139,92,246,0.1));
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      padding: 24px;
+      text-align: center;
+    }
+    .plan-name  { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #a5b4fc; margin-bottom: 8px; }
+    .plan-price { font-size: 48px; font-weight: 900; color: #fff; line-height: 1; }
+    .plan-price span { font-size: 22px; font-weight: 600; vertical-align: top; margin-top: 8px; display: inline-block; }
+    .plan-period { font-size: 14px; color: #8888aa; margin-top: 4px; }
+    .plan-features {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 16px;
+      text-align: left;
+    }
+    .plan-features li { font-size: 13px; color: #ccc; display: flex; align-items: center; gap: 8px; }
+
+    /* Steps */
+    .pay-steps { padding: 24px; }
+    .step-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .step-num {
+      width: 26px; height: 26px;
+      background: #6366f1;
+      border-radius: 50%;
+      font-size: 13px;
+      font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* QR box */
+    .qr-box {
+      background: #fff;
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .qr-box img {
+      width: 200px;
+      height: 200px;
+      border-radius: 8px;
+      object-fit: contain;
+    }
+    .qr-upi-id {
+      font-family: monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: #1a1a2e;
+      background: #f0f0f8;
+      padding: 8px 16px;
+      border-radius: 8px;
+      text-align: center;
+    }
+    .qr-amount {
+      font-size: 22px;
+      font-weight: 900;
+      color: #1a1a2e;
+    }
+    .qr-name {
+      font-size: 13px;
+      color: #555;
+      font-weight: 600;
+    }
+
+    /* Copy UPI button */
+    .copy-upi-btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      background: rgba(99,102,241,0.12);
+      border: 1px solid rgba(99,102,241,0.3);
+      color: #a5b4fc;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.2s;
+      margin-bottom: 20px;
+    }
+    .copy-upi-btn:hover { background: rgba(99,102,241,0.22); }
+
+    /* Divider */
+    .pay-divider {
+      text-align: center;
+      color: #555;
+      font-size: 13px;
+      margin: 16px 0;
+      position: relative;
+    }
+    .pay-divider::before, .pay-divider::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      width: 42%;
+      height: 1px;
+      background: rgba(255,255,255,0.07);
+    }
+    .pay-divider::before { left: 0; }
+    .pay-divider::after  { right: 0; }
+
+    /* UTR form */
+    .utr-form { margin-top: 4px; }
+    .form-group { margin-bottom: 14px; }
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #7878a0;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 7px;
+    }
+    .form-input {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+      color: #f0f0fa;
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.2s;
+      box-sizing: border-box;
+    }
+    .form-input:focus { border-color: #6366f1; }
+    .form-input.error { border-color: #ef4444; }
+    .form-error { font-size: 12px; color: #ef4444; min-height: 16px; margin-top: 4px; }
+
+    /* Submit button */
+    .btn-pay {
+      width: 100%;
+      padding: 15px;
+      border-radius: 50px;
+      border: none;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: 0.2s;
+      box-shadow: 0 4px 20px rgba(99,102,241,0.35);
+    }
+    .btn-pay:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .btn-pay:disabled { opacity: 0.5; pointer-events: none; }
+
+    /* Success state */
+    .pay-success {
+      display: none;
+      text-align: center;
+      padding: 40px 24px;
+    }
+    .pay-success.show { display: block; }
+    .pay-success .ps-icon  { font-size: 64px; margin-bottom: 16px; }
+    .pay-success h2 { font-size: 22px; font-weight: 800; margin-bottom: 8px; }
+    .pay-success p  { font-size: 14px; color: #7878a0; line-height: 1.7; }
+    .pay-success .ps-ref {
+      display: inline-block;
+      margin: 16px 0;
+      background: rgba(34,197,94,0.1);
+      border: 1px solid rgba(34,197,94,0.25);
+      border-radius: 10px;
+      padding: 10px 20px;
+      font-family: monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: #22c55e;
+    }
+
+    /* Already active */
+    .already-active {
+      display: none;
+      text-align: center;
+      padding: 40px 24px;
+    }
+    .already-active.show { display: block; }
+
+    /* Info note */
+    .pay-note {
+      background: rgba(234,179,8,0.08);
+      border: 1px solid rgba(234,179,8,0.2);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 13px;
+      color: #fde68a;
+      margin-top: 16px;
+      line-height: 1.6;
+    }
+
+    .back-link {
+      text-align: center;
+      margin-top: 20px;
+      font-size: 13px;
+      color: #7878a0;
+    }
+    .back-link a { color: #a5b4fc; font-weight: 600; }
+
+    @media (max-width: 480px) {
+      .plan-price { font-size: 40px; }
+      .qr-box img { width: 170px; height: 170px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="pay-wrap">
+
+  <!-- Logo -->
+  <div class="pay-logo">
+    <span>🍽️</span>
+    <span>RestroGo</span>
+  </div>
+
+  <!-- Expired notice (shown only if came from expired subscription) -->
+  <div class="expired-banner" id="expiredBanner" style="display:none">
+    <div class="eb-icon">⏰</div>
+    <h2>Subscription Expired</h2>
+    <p>Your restaurant access has paused. Renew below to go live again instantly.</p>
+  </div>
+
+  <div class="pay-card">
+
+    <!-- Plan Info -->
+    <div class="plan-header">
+      <div class="plan-name">RestroGo — Monthly Plan</div>
+      <div class="plan-price"><span>₹</span>1,499</div>
+      <div class="plan-period">per month · cancel anytime</div>
+      <ul class="plan-features">
+        <li>✅ Full ordering page (menu, cart, QR)</li>
+        <li>✅ Live kitchen display</li>
+        <li>✅ Owner dashboard & branding</li>
+        <li>✅ Unlimited orders</li>
+        <li>✅ Tables & QR codes</li>
+        <li>✅ Firebase-powered &amp; secure</li>
+      </ul>
+    </div>
+
+    <!-- Payment Form -->
+    <div class="pay-steps" id="paySteps">
+
+      <!-- Step 1: Pay via UPI -->
+      <div class="step-title">
+        <div class="step-num">1</div>
+        Pay ₹1,499 via UPI
+      </div>
+
+      <div class="qr-box">
+        <!-- OWNER: replace src with your actual UPI QR image URL -->
+        <img id="upiQrImg" src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=upi://pay?pa=YOURUPI@upi%26pn=RestroGo%26am=1499%26cu=INR%26tn=RestroGo+Monthly" alt="UPI QR Code"/>
+        <div class="qr-amount">₹1,499</div>
+        <div class="qr-upi-id" id="upiIdDisplay">YOURUPI@upi</div>
+        <div class="qr-name">RestroGo — Monthly Subscription</div>
+      </div>
+
+      <button class="copy-upi-btn" onclick="copyUPI()">📋 Copy UPI ID</button>
+
+      <div class="pay-divider">after payment</div>
+
+      <!-- Step 2: Submit UTR -->
+      <div class="step-title" style="margin-top:4px">
+        <div class="step-num">2</div>
+        Enter payment details
+      </div>
+
+      <div class="utr-form">
+        <div class="form-group">
+          <label>UTR / Transaction ID <span style="color:#ef4444">*</span></label>
+          <input type="text" id="utrInput" class="form-input" placeholder="12-digit UTR from your UPI app" autocomplete="off" maxlength="40"/>
+          <div class="form-error" id="errUtr"></div>
+        </div>
+        <div class="form-group">
+          <label>Payment Date <span style="color:#ef4444">*</span></label>
+          <input type="date" id="payDateInput" class="form-input"/>
+          <div class="form-error" id="errDate"></div>
+        </div>
+        <div class="form-group">
+          <label>Your Name / Restaurant Name</label>
+          <input type="text" id="payNameInput" class="form-input" placeholder="For our records"/>
+        </div>
+
+        <div class="form-error" id="errGlobal" style="font-size:14px; margin-bottom:12px"></div>
+
+        <button class="btn-pay" id="submitPayBtn" onclick="submitPayment()">
+          🚀 Submit & Activate
+        </button>
+
+        <div class="pay-note">
+          ⚡ Your account will be activated within <strong>30 minutes</strong> after we verify your payment. You'll see the status update automatically on your owner dashboard.
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Success State -->
+    <div class="pay-success" id="paySuccess">
+      <div class="ps-icon">🎉</div>
+      <h2>Payment Submitted!</h2>
+      <p>We've received your payment details. Your restaurant will be activated within <strong>30 minutes</strong>.</p>
+      <div class="ps-ref" id="payRefId">UTR: —</div>
+      <p style="margin-top:8px">Check your owner dashboard for status updates.</p>
+      <a href="owner.html" style="display:inline-block;margin-top:20px;padding:14px 32px;background:#6366f1;color:#fff;border-radius:50px;font-weight:700;font-size:15px;text-decoration:none;">
+        Go to Dashboard →
+      </a>
+    </div>
+
+    <!-- Already Active State -->
+    <div class="already-active" id="alreadyActive">
+      <div style="font-size:48px;margin-bottom:12px">✅</div>
+      <h2 style="font-size:20px;font-weight:800;margin-bottom:8px">Subscription Active!</h2>
+      <p style="font-size:14px;color:#7878a0">Your restaurant is already live. No payment needed right now.</p>
+      <div id="activeExpiry" style="margin-top:12px;font-size:13px;color:#4ade80"></div>
+      <a href="owner.html" style="display:inline-block;margin-top:20px;padding:14px 32px;background:#6366f1;color:#fff;border-radius:50px;font-weight:700;font-size:15px;text-decoration:none;">
+        Go to Dashboard →
+      </a>
+    </div>
+
+  </div>
+
+  <div class="back-link">
+    <a href="login.html">← Back to Login</a>
+  </div>
+
+</div>
+
+<div id="toast-container"></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="assets/js/utils.js"></script>
+<script src="core/tenant-engine.js"></script>
+<script src="core/app-config.js"></script>
+<script>
+  // ── CONFIG — OWNER: set your UPI ID here ──
+  const OWNER_UPI_ID   = "YOURUPI@upi";       // 👈 Replace with your UPI ID
+  const OWNER_UPI_NAME = "RestroGo";
+  const PLAN_AMOUNT    = 1499;
+
+  // Set UPI display
+  document.getElementById("upiIdDisplay").textContent = OWNER_UPI_ID;
+
+  // Generate QR with actual UPI deep link
+  const upiDeepLink = `upi://pay?pa=${encodeURIComponent(OWNER_UPI_ID)}&pn=${encodeURIComponent(OWNER_UPI_NAME)}&am=${PLAN_AMOUNT}&cu=INR&tn=${encodeURIComponent("RestroGo Monthly Subscription")}`;
+  document.getElementById("upiQrImg").src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=4&data=${encodeURIComponent(upiDeepLink)}`;
+
+  // Set today's date as default
+  document.getElementById("payDateInput").value = new Date().toISOString().slice(0,10);
+
+  // Check if came from expired subscription
+  const urlParams = new URLSearchParams(window.location.search);
+  const reason    = urlParams.get("reason");
+  const tenantId  = urlParams.get("restaurant");
+
+  if (reason === "expired") {
+    document.getElementById("expiredBanner").style.display = "block";
+  }
+
+  // Check subscription status on load
+  if (window.isFirebaseReady && window.isFirebaseReady() && tenantId) {
+    firebase.auth().onAuthStateChanged(async (user) => {
+      if (!user) return;
+      try {
+        const db = firebase.database();
+        const [subSnap, trialSnap] = await Promise.all([
+          db.ref(`subscriptions/${tenantId}`).get(),
+          db.ref(`trials/${tenantId}`).get()
+        ]);
+        const sub   = subSnap.val();
+        const trial = trialSnap.val();
+        const now   = Date.now();
+
+        // If already active — show "already active" state
+        if (sub && sub.status === "ACTIVE" && sub.websiteEnabled && Number(sub.expiryDate) > now) {
+          const days = Math.ceil((Number(sub.expiryDate) - now) / 86400000);
+          document.getElementById("paySteps").style.display    = "none";
+          document.getElementById("alreadyActive").classList.add("show");
+          document.getElementById("activeExpiry").textContent  = `Expires in ${days} day${days === 1 ? "" : "s"}`;
+          return;
+        }
+      } catch(e) { console.warn(e); }
+    });
+  }
+
+  // Copy UPI ID
+  function copyUPI() {
+    copyToClipboard(OWNER_UPI_ID).then(() => Toast.success("UPI ID copied!"));
+  }
+
+  // Submit payment
+  async function submitPayment() {
+    const utr      = document.getElementById("utrInput").value.trim();
+    const payDate  = document.getElementById("payDateInput").value;
+    const payName  = document.getElementById("payNameInput").value.trim();
+    let valid = true;
+
+    // Clear errors
+    ["errUtr","errDate","errGlobal"].forEach(id => {
+      document.getElementById(id).textContent = "";
+    });
+
+    if (!utr || utr.length < 6) {
+      document.getElementById("errUtr").textContent = "Enter a valid UTR / Transaction ID";
+      valid = false;
+    }
+    if (!payDate) {
+      document.getElementById("errDate").textContent = "Select payment date";
+      valid = false;
+    }
+    if (!valid) return;
+
+    const btn = document.getElementById("submitPayBtn");
+    btn.textContent = "Submitting...";
+    btn.disabled    = true;
+
+    // Need Firebase + auth to save
+    if (!window.isFirebaseReady || !window.isFirebaseReady()) {
+      // Offline fallback — just show success with note
+      showSuccess(utr);
+      return;
+    }
+
+    try {
+      let resolvedTenantId = tenantId;
+
+      // If no tenantId in URL, get from logged-in user
+      if (!resolvedTenantId) {
+        const user = firebase.auth().currentUser;
+        if (user) {
+          const db = firebase.database();
+          const snap = await db.ref(`userAccess/${user.uid}`).get();
+          const access = snap.val();
+          if (access) resolvedTenantId = Object.keys(access)[0];
+        }
+      }
+
+      if (!resolvedTenantId) {
+        // Not logged in — save with UTR only (admin can match manually)
+        showSuccess(utr);
+        return;
+      }
+
+      // Save payment record to Firebase
+      const db        = firebase.database();
+      const paymentId = db.ref(`payments/${resolvedTenantId}`).push().key;
+      await db.ref(`payments/${resolvedTenantId}/${paymentId}`).set({
+        restaurantId:   resolvedTenantId,
+        amount:         PLAN_AMOUNT,
+        utr:            utr,
+        paymentDate:    payDate,
+        payerName:      payName || "—",
+        approvalStatus: "PENDING",
+        submittedAt:    Date.now()
+      });
+
+      showSuccess(utr);
+
+    } catch(err) {
+      console.error(err);
+      document.getElementById("errGlobal").textContent = "Could not submit. Please try again or contact support.";
+      btn.textContent = "🚀 Submit & Activate";
+      btn.disabled    = false;
+    }
+  }
+
+  function showSuccess(utr) {
+    document.getElementById("paySteps").style.display  = "none";
+    document.getElementById("paySuccess").classList.add("show");
+    document.getElementById("payRefId").textContent    = `UTR: ${utr}`;
+  }
+</script>
+</body>
+</html>

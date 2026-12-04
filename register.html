@@ -68,8 +68,8 @@
   </div>
 
   <div class="auth-card">
-    <h1>Start your free trial</h1>
-    <p>Get your restaurant online in under 5 minutes. No credit card required.</p>
+    <h1>Register Your Restaurant</h1>
+    <p>Get your restaurant online in under 5 minutes. ₹1,499/month after setup.</p>
 
     <div class="trial-info">
       <strong>✅ 14-day free trial</strong> — Full access to all features. No credit card, cancel anytime.
@@ -334,20 +334,11 @@
       });
       await db.ref(`tenants/${tenantId}/tables`).set(tablesObj);
 
-      // 6. Create trial record & public siteStatus
-      const now = Date.now();
-      const trialExpiresAt = now + 14 * 24 * 60 * 60 * 1000;
-      await db.ref(`trials/${tenantId}`).set({
-        startedAt: now,
-        expiresAt: trialExpiresAt,
-        plan:      "trial",
-        status:    "active"
-      });
-
+      // 6. Create pending payment record (no trial — redirect to pay)
       await db.ref(`tenants/${tenantId}/siteStatus`).set({
-        websiteEnabled:     true,
-        subscriptionStatus: "trial",
-        expiresAt:          trialExpiresAt,
+        websiteEnabled:     false,
+        subscriptionStatus: "PENDING_PAYMENT",
+        expiresAt:          0,
         updatedAt:          now
       });
 
@@ -357,12 +348,12 @@
         businessType: selectedBizType,
         ownerEmail:   email,
         createdAt:    now,
-        status:       "trial"
+        status:       "pending_payment"
       });
 
-      Toast.success("Account created! Redirecting to your dashboard...");
+      Toast.success("Account created! Redirecting to payment...");
       setTimeout(() => {
-        window.location.href = `owner.html?restaurant=${tenantId}`;
+        window.location.href = `pay.html?restaurant=${tenantId}`;
       }, 1500);
 
     } catch (err) {

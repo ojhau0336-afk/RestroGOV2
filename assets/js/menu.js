@@ -90,6 +90,23 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!cfg._isDemo && cfg.tenantId && window.isFirebaseReady && window.isFirebaseReady()) {
     try {
       const db = firebase.database();
+
+      // First check if site is active
+      db.ref(`tenants/${cfg.tenantId}/siteStatus`).get().then(snap => {
+        const site = snap.val();
+        if (site && site.websiteEnabled === false) {
+          document.getElementById("heroBusinessName").textContent = "Restaurant Offline";
+          document.getElementById("menuSkeleton").style.display = "none";
+          document.getElementById("menuBody").innerHTML = `
+            <div class="empty-state" style="padding:80px 24px">
+              <div class="empty-icon">🔒</div>
+              <h3>Restaurant Currently Offline</h3>
+              <p>This restaurant's online ordering is temporarily unavailable. Please visit us in person or check back later.</p>
+            </div>`;
+          return;
+        }
+      }).catch(() => {});
+
       db.ref(`tenants/${cfg.tenantId}`).on("value", (snap) => {
         const val = snap.val();
         if (!val) {

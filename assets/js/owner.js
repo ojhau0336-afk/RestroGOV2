@@ -170,6 +170,8 @@ const OwnerApp = (() => {
 
       if (!dataListenersAttached) {
         dataListenersAttached = true;
+        // Check subscription before loading data
+        await checkSubscriptionAccess();
         attachTenantListener();
         loadOrders();
         loadMenu();
@@ -177,6 +179,47 @@ const OwnerApp = (() => {
         loadSubscriptionStatus();
       }
     });
+  }
+
+  async function checkSubscriptionAccess() {
+    if (cfg._isDemo) return; // demo always allowed
+    if (!window.isFirebaseReady || !window.isFirebaseReady()) return;
+    try {
+      const db = firebase.database();
+      const [subSnap, siteSnap] = await Promise.all([
+        db.ref(`subscriptions/${cfg.tenantId}`).get(),
+        db.ref(`tenants/${cfg.tenantId}/siteStatus`).get()
+      ]);
+      const sub  = subSnap.val();
+      const site = siteSnap.val();
+      const now  = Date.now();
+
+      // Active paid subscription — allow
+      if (sub && sub.status === "ACTIVE" && sub.websiteEnabled && Number(sub.expiryDate) > now) {
+        return;
+      }
+
+      // Pending payment — show banner with pay link
+      if (!sub || site?.subscriptionStatus === "PENDING_PAYMENT") {
+        showStatusBanner(`
+          <span>💳 <strong>Payment pending.</strong> Your restaurant is not yet active. Complete payment to go live.</span>
+          <a href="pay.html?restaurant=${cfg.tenantId}" class="btn btn-primary btn-sm">Pay ₹1,499 →</a>
+        `);
+        return;
+      }
+
+      // Expired — show banner with renew link
+      if (sub && (sub.status === "EXPIRED" || !sub.websiteEnabled || Number(sub.expiryDate) <= now)) {
+        const expiredAt = sub.expiryDate ? new Date(Number(sub.expiryDate)).toLocaleDateString("en-IN") : "";
+        showStatusBanner(`
+          <span>⚠️ <strong>Subscription expired${expiredAt ? ` on ${expiredAt}` : ""}.</strong> Your ordering page is offline. Renew now to restore access.</span>
+          <a href="pay.html?restaurant=${cfg.tenantId}&reason=expired" class="btn btn-primary btn-sm">Renew ₹1,499 →</a>
+        `);
+        return;
+      }
+    } catch(e) {
+      console.warn("Subscription check error:", e);
+    }
   }
 
   function attachTenantListener() {
