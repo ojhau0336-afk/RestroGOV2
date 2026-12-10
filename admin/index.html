@@ -522,12 +522,35 @@
   function loadAllData() {
     const db = firebase.database();
 
+    // Load from tenantDirectory first, fallback to tenants node
     db.ref("tenantDirectory").on("value", (snap) => {
-      const data = snap.val() || {};
-      allTenants = Object.entries(data)
-        .map(([id, t]) => ({ id, ...t }))
-        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      renderAllViews();
+      const dirData = snap.val() || {};
+
+      // Also load from tenants node to catch restaurants not in directory
+      db.ref("tenants").once("value", (tenantsSnap) => {
+        const tenantsData = tenantsSnap.val() || {};
+
+        // Merge both sources
+        const merged = { ...dirData };
+        Object.entries(tenantsData).forEach(([id, t]) => {
+          if (!merged[id]) {
+            // Restaurant exists in tenants but not in directory — add it
+            const profile = t.profile || {};
+            merged[id] = {
+              businessName: profile.businessName || id,
+              businessType: profile.businessType || "restaurant",
+              ownerEmail:   profile.ownerEmail || "",
+              createdAt:    profile.createdAt || 0,
+              status:       t.siteStatus?.websiteEnabled ? "active" : "pending_payment"
+            };
+          }
+        });
+
+        allTenants = Object.entries(merged)
+          .map(([id, t]) => ({ id, ...t }))
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderAllViews();
+      });
     });
 
     db.ref("trials").on("value", (snap) => {

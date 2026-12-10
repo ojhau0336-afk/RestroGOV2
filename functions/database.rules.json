@@ -2,6 +2,7 @@
   "rules": {
 
     "tenants": {
+      ".read": "auth != null && root.child('platformAdmins').child(auth.uid).val() === true",
       "$tenantId": {
 
         "profile": {
