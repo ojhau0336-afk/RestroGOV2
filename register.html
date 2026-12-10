@@ -275,15 +275,15 @@
 
       const db = firebase.database();
 
-      // 1. Set user access FIRST
-      await db.ref(`userAccess/${uid}/${tenantId}`).set("owner");
-
       // 2. Demo config
       const demoKey = { "fine-dining":"restaurant","cafe":"cafe","bakery":"bakery","sweets-shop":"sweets","fast-food":"fastfood" }[selectedBizType] || "restaurant";
       const demoCfg = TenantEngine.DEMO_CONFIGS[demoKey];
 
-      // 3. Write everything in one atomic update
+      // 3. Write everything in one atomic update including userAccess
       const updates = {};
+
+      // userAccess INSIDE atomic update
+      updates[`userAccess/${uid}/${tenantId}`] = "owner";
 
       updates[`tenants/${tenantId}/profile`] = {
         businessName:  bizName,

@@ -1226,7 +1226,7 @@ const OwnerApp = (() => {
       const sub = subSnap.val();
       const trial = trialSnap.val();
 
-      if (sub && sub.status === "active") {
+      if (sub && sub.status === "ACTIVE") {
         badge.className = "subscription-badge active";
         badge.textContent = `✅ ${sub.plan || "Paid"} Plan Active`;
         return;

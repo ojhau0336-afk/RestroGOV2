@@ -517,7 +517,7 @@
         restaurantId:   resolvedTenantId,
         amount:         PLAN_AMOUNT,
         utr:            utr,
-        paymentDate:    payDate,
+        paymentDate:    payDate ? new Date(payDate + "T12:00:00").getTime() : Date.now(),
         payerName:      payName || "—",
         approvalStatus: "PENDING",
         submittedAt:    Date.now()

@@ -122,6 +122,23 @@
   const form     = document.getElementById("loginForm");
   const loginBtn = document.getElementById("loginBtn");
 
+  // Auto-redirect if already logged in
+  if (window.isFirebaseReady && window.isFirebaseReady()) {
+    firebase.auth().onAuthStateChanged(async (user) => {
+      if (user) {
+        try {
+          const db   = firebase.database();
+          const snap = await db.ref(`userAccess/${user.uid}`).get();
+          const access = snap.val();
+          if (access) {
+            const tenantId = Object.keys(access)[0];
+            window.location.href = `owner.html?restaurant=${tenantId}`;
+          }
+        } catch(e) {}
+      }
+    });
+  }
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     clearErrors();

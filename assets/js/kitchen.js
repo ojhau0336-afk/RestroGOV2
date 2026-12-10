@@ -40,6 +40,14 @@ const KitchenApp = (() => {
     // Demo mode
     if (cfg._isDemo) {
       document.getElementById("kitchenDemoBar").style.display = "flex";
+      // Fix demo bar menu link to use correct demo key
+      const demoBarLink = document.querySelector(".kitchen-demo-bar a.kh-btn");
+      if (demoBarLink) {
+        const demoKey = Object.keys(TenantEngine.DEMO_CONFIGS).find(
+          k => TenantEngine.DEMO_CONFIGS[k].tenantId === cfg.tenantId
+        ) || "restaurant";
+        demoBarLink.href = `menu.html?demo=${demoKey}`;
+      }
       loadDemoOrders();
       return;
     }
