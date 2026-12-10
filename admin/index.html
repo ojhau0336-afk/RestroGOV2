@@ -629,6 +629,8 @@
       updatedAt: now
     };
     updates[`tenantDirectory/${tenantId}/status`] = "active";
+    updates[`tenantDirectory/${tenantId}/activatedAt`] = now;
+    updates[`tenantDirectory/${tenantId}/expiresAt`] = expiryDate;
     await db.ref().update(updates);
   }
 

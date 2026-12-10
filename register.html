@@ -271,17 +271,21 @@
       const bizName = document.getElementById("regBusinessName")?.value.trim() || "restaurant";
       const slug = bizName.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").substring(0,40) || "restaurant";
       const tenantId = `${slug}-${Date.now().toString(36)}`;
+      const now = Date.now();
 
       const db = firebase.database();
 
-      // 1. Set user access first so subsequent tenant writes pass security rules
+      // 1. Set user access FIRST
       await db.ref(`userAccess/${uid}/${tenantId}`).set("owner");
 
-      // 2. Create tenant profile
+      // 2. Demo config
       const demoKey = { "fine-dining":"restaurant","cafe":"cafe","bakery":"bakery","sweets-shop":"sweets","fast-food":"fastfood" }[selectedBizType] || "restaurant";
       const demoCfg = TenantEngine.DEMO_CONFIGS[demoKey];
 
-      await db.ref(`tenants/${tenantId}/profile`).set({
+      // 3. Write everything in one atomic update
+      const updates = {};
+
+      updates[`tenants/${tenantId}/profile`] = {
         businessName:  bizName,
         businessType:  selectedBizType,
         tagline:       demoCfg.tagline || "Freshly prepared, just for you",
@@ -291,11 +295,10 @@
         city:          document.getElementById("regCity")?.value.trim() || "",
         ownerName,
         ownerEmail:    email,
-        createdAt:     Date.now()
-      });
+        createdAt:     now
+      };
 
-      // 3. Create tenant config (inherit demo theme, categories, hero & banners)
-      await db.ref(`tenants/${tenantId}/config`).set({
+      updates[`tenants/${tenantId}/config`] = {
         primaryColor:   demoCfg.primaryColor,
         secondaryColor: demoCfg.secondaryColor,
         bgColor:        demoCfg.bgColor,
@@ -309,49 +312,46 @@
         heroImage:      demoCfg.heroImage || "",
         categories:     demoCfg.categories || TenantEngine.getDefaultCategories(selectedBizType),
         banners:        demoCfg.banners || [],
-        currency:       demoCfg.currency || "₹",
-        currencySymbol: demoCfg.currencySymbol || "₹"
+        currency:       "₹",
+        currencySymbol: "₹"
+      };
+
+      updates[`tenants/${tenantId}/siteStatus`] = {
+        websiteEnabled:     false,
+        subscriptionStatus: "PENDING_PAYMENT",
+        expiresAt:          0,
+        updatedAt:          now
+      };
+
+      // Default tables
+      [1,2,3,4,5,6].forEach(n => {
+        updates[`tenants/${tenantId}/tables/t${n}`] = { id:`t${n}`, number:n, label:`Table ${n}` };
       });
 
-      // 4. Copy sample menu from demo
-      const menuItems = {};
+      // Sample menu
       (demoCfg.menu || []).forEach(item => {
         const { id, ...rest } = item;
-        // Ensure required fields are present per database rules
-        menuItems[id] = {
+        updates[`tenants/${tenantId}/menu/${id}`] = {
           ...rest,
           cat:   rest.cat   || "general",
           name:  rest.name  || "Item",
           price: rest.price || 0
         };
       });
-      await db.ref(`tenants/${tenantId}/menu`).set(menuItems);
 
-      // 5. Create default tables
-      const tablesObj = {};
-      [1,2,3,4,5,6].forEach(n => {
-        tablesObj[`t${n}`] = { id:`t${n}`, number:n, label:`Table ${n}` };
-      });
-      await db.ref(`tenants/${tenantId}/tables`).set(tablesObj);
-
-      // 6. siteStatus — pending payment
-      const now = Date.now();
-
-      await db.ref(`tenants/${tenantId}/siteStatus`).set({
-        websiteEnabled:     false,
-        subscriptionStatus: "PENDING_PAYMENT",
-        expiresAt:          0,
-        updatedAt:          now
-      });
-
-      // 7. Add to tenant directory
-      await db.ref(`tenantDirectory/${tenantId}`).set({
-        businessName: document.getElementById("regBusinessName")?.value.trim(),
+      // Tenant directory
+      updates[`tenantDirectory/${tenantId}`] = {
+        businessName: bizName,
         businessType: selectedBizType,
         ownerEmail:   email,
+        ownerName:    ownerName,
+        tenantId:     tenantId,
         createdAt:    now,
         status:       "pending_payment"
-      });
+      };
+
+      // Write all at once
+      await db.ref().update(updates);
 
       Toast.success("Account created! Redirecting to payment...");
       setTimeout(() => {
