@@ -98,7 +98,7 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid"
       },
-      ".write": "auth != null && (root.child('platformAdmins').child(auth.uid).val() === true || (!data.exists() && auth.token.email === 'uojha7993@gmail.com'))"
+      ".write": "auth != null && root.child('platformAdmins').child(auth.uid).val() === true"
     }
 
   }
