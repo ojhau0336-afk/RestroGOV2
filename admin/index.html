@@ -393,49 +393,52 @@
     const trial = allTrials[t.id] || {};
     const now   = Date.now();
 
+    // ── Paid subscription ──
     if (sub.status) {
       const expiryDate = Number(sub.expiryDate) || 0;
       const isExpiredByTime = expiryDate > 0 && expiryDate <= now;
       const status = (sub.status === "ACTIVE" && isExpiredByTime) ? "EXPIRED" : sub.status;
-      const websiteEnabled = status === "ACTIVE" && sub.websiteEnabled !== false;
+      const websiteEnabled = status === "ACTIVE" && sub.websiteEnabled === true;
       const daysLeft = expiryDate ? Math.max(0, Math.ceil((expiryDate - now) / 86400000)) : 0;
       return {
         websiteEnabled,
         status,
         paymentStatus: sub.paymentStatus || (status === "ACTIVE" ? "PAID" : "UNPAID"),
-        startDate: sub.startDate || null,
+        startDate:  sub.startDate || null,
         expiryDate: expiryDate || null,
         daysLeft,
         source: "subscription"
       };
     }
 
+    // ── Trial ──
     if (trial.expiresAt) {
       const expiryDate = Number(trial.expiresAt);
       const isExpired = expiryDate <= now || trial.status === "expired";
       const status = isExpired ? "EXPIRED" : "TRIAL";
-      const websiteEnabled = !isExpired && t.status !== "suspended";
+      const websiteEnabled = !isExpired;
       const daysLeft = Math.max(0, Math.ceil((expiryDate - now) / 86400000));
       return {
         websiteEnabled,
         status,
         paymentStatus: "TRIAL",
-        startDate: trial.startedAt || t.createdAt || null,
+        startDate:  trial.startedAt || t.createdAt || null,
         expiryDate,
         daysLeft,
         source: "trial"
       };
     }
 
-    const active = t.status !== "suspended" && t.status !== "expired";
+    // ── No subscription (new/pending) ──
+    const isPending = t.status === "pending_payment";
     return {
-      websiteEnabled: active,
-      status: active ? "ACTIVE" : "EXPIRED",
+      websiteEnabled: false,
+      status:        isPending ? "PENDING" : (t.status === "active" ? "ACTIVE" : "EXPIRED"),
       paymentStatus: "UNPAID",
-      startDate: t.createdAt || null,
-      expiryDate: null,
-      daysLeft: 0,
-      source: "legacy"
+      startDate:     t.createdAt || null,
+      expiryDate:    null,
+      daysLeft:      0,
+      source:        "none"
     };
   }
 
@@ -636,79 +639,77 @@
 
   async function toggleWebsite(tenantId, websiteEnabled) {
     try {
-      await runAdminAction(
-        { action: "toggleWebsite", tenantId, websiteEnabled },
-        async () => {
-          const db = firebase.database();
-          const now = Date.now();
-          const sub = allSubscriptions[tenantId] || {};
-          const trial = allTrials[tenantId] || {};
-          const currentStatus = sub.status || (trial.expiresAt > now ? "TRIAL" : (websiteEnabled ? "ACTIVE" : "EXPIRED"));
-          const updates = {};
-          updates[`subscriptions/${tenantId}`] = {
-            plan: sub.plan || "Monthly ₹1,499",
-            amount: sub.amount || PLAN_AMOUNT,
-            websiteEnabled,
-            status: currentStatus,
-            paymentStatus: sub.paymentStatus || "UNPAID",
-            startDate: sub.startDate || now,
-            expiryDate: sub.expiryDate || trial.expiresAt || now,
-            updatedBy: currentAdminUser.uid,
-            updatedAt: now
-          };
-          updates[`tenants/${tenantId}/siteStatus`] = {
-            websiteEnabled,
-            subscriptionStatus: currentStatus,
-            expiresAt: sub.expiryDate || trial.expiresAt || now,
-            updatedAt: now
-          };
-          updates[`tenantDirectory/${tenantId}/status`] = websiteEnabled ? "active" : "suspended";
-          await db.ref().update(updates);
-        }
-      );
-      Toast.success(websiteEnabled ? "Website turned ON" : "Website turned OFF");
+      const db = firebase.database();
+      const now = Date.now();
+      const sub = allSubscriptions[tenantId] || {};
+
+      // Keep existing expiryDate — don't overwrite with now!
+      const expiryDate = sub.expiryDate || (now + PLAN_DURATION_MS);
+      const currentStatus = websiteEnabled ? "ACTIVE" : (sub.status || "EXPIRED");
+
+      const updates = {};
+      updates[`subscriptions/${tenantId}`] = {
+        plan:          sub.plan || "Monthly ₹1,499",
+        amount:        sub.amount || PLAN_AMOUNT,
+        websiteEnabled,
+        status:        currentStatus,
+        paymentStatus: sub.paymentStatus || (websiteEnabled ? "PAID" : "UNPAID"),
+        startDate:     sub.startDate || now,
+        expiryDate:    expiryDate,
+        updatedBy:     currentAdminUser ? currentAdminUser.uid : "admin",
+        updatedAt:     now
+      };
+      updates[`tenants/${tenantId}/siteStatus`] = {
+        websiteEnabled,
+        subscriptionStatus: currentStatus,
+        expiresAt:  expiryDate,
+        updatedAt:  now
+      };
+      updates[`tenantDirectory/${tenantId}/status`] = websiteEnabled ? "active" : "suspended";
+      await db.ref().update(updates);
+      Toast.success(websiteEnabled ? "✅ Website turned ON" : "⛔ Website turned OFF");
     } catch (err) {
       console.error(err);
-      Toast.error("Failed to toggle website");
+      Toast.error("Failed to toggle website: " + err.message);
     }
   }
 
   async function setSubscriptionStatus(tenantId, status) {
     try {
-      await runAdminAction(
-        { action: "setSubscriptionStatus", tenantId, status },
-        async () => {
-          if (status === "ACTIVE") {
-            await activateSingleRestaurantDirect(tenantId);
-            return;
-          }
-          const db = firebase.database();
-          const now = Date.now();
-          const sub = allSubscriptions[tenantId] || {};
-          const updates = {};
-          updates[`subscriptions/${tenantId}`] = {
-            ...sub,
-            plan: sub.plan || "Monthly ₹1,499",
-            amount: sub.amount || PLAN_AMOUNT,
-            websiteEnabled: false,
-            status: "EXPIRED",
-            paymentStatus: sub.paymentStatus || "UNPAID",
-            updatedBy: currentAdminUser.uid,
-            updatedAt: now
-          };
-          updates[`tenants/${tenantId}/siteStatus`] = {
-            websiteEnabled: false,
-            subscriptionStatus: "EXPIRED",
-            expiresAt: now,
-            updatedAt: now
-          };
-          updates[`tenantDirectory/${tenantId}/status`] = "expired";
-          await db.ref().update(updates);
-        }
-      );
-      Toast.success(status === "ACTIVE" ? "Subscription activated for 30 days" : "Subscription marked EXPIRED");
+      if (status === "ACTIVE") {
+        await activateSingleRestaurantDirect(tenantId);
+        Toast.success("✅ Subscription activated for 30 days!");
+        return;
+      }
+      const db = firebase.database();
+      const now = Date.now();
+      const sub = allSubscriptions[tenantId] || {};
+      const updates = {};
+      updates[`subscriptions/${tenantId}`] = {
+        plan:          sub.plan || "Monthly ₹1,499",
+        amount:        sub.amount || PLAN_AMOUNT,
+        websiteEnabled: false,
+        status:        "EXPIRED",
+        paymentStatus: sub.paymentStatus || "UNPAID",
+        startDate:     sub.startDate || now,
+        expiryDate:    sub.expiryDate || now,
+        updatedBy:     currentAdminUser ? currentAdminUser.uid : "admin",
+        updatedAt:     now
+      };
+      updates[`tenants/${tenantId}/siteStatus`] = {
+        websiteEnabled: false,
+        subscriptionStatus: "EXPIRED",
+        expiresAt: sub.expiryDate || now,
+        updatedAt: now
+      };
+      updates[`tenantDirectory/${tenantId}/status`] = "expired";
+      await db.ref().update(updates);
+      Toast.success("⏳ Subscription marked EXPIRED");
     } catch (err) {
       console.error(err);
+      Toast.error("Failed to update: " + err.message);
+    }
+  }
       Toast.error("Failed to update subscription status");
     }
   }
