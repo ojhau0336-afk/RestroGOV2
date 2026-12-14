@@ -337,12 +337,41 @@ const KitchenApp = (() => {
   /* ─── SOUND ─── */
   function playAlert() {
     if (!soundEnabled) return;
-    const audio = document.getElementById("orderAlert");
-    if (audio) {
-      audio.currentTime = 0;
-      audio.play().catch(() => {
-        // Auto-play blocked — user must interact first; that's fine.
-      });
+    try {
+      // Web Audio API se beep — koi external file nahi chahiye
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+
+      // Beep 1
+      const o1 = ctx.createOscillator();
+      const g1 = ctx.createGain();
+      o1.connect(g1);
+      g1.connect(ctx.destination);
+      o1.frequency.value = 880;
+      o1.type = 'sine';
+      g1.gain.setValueAtTime(0.6, ctx.currentTime);
+      g1.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+      o1.start(ctx.currentTime);
+      o1.stop(ctx.currentTime + 0.3);
+
+      // Beep 2
+      const o2 = ctx.createOscillator();
+      const g2 = ctx.createGain();
+      o2.connect(g2);
+      g2.connect(ctx.destination);
+      o2.frequency.value = 1100;
+      o2.type = 'sine';
+      g2.gain.setValueAtTime(0.5, ctx.currentTime + 0.35);
+      g2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.65);
+      o2.start(ctx.currentTime + 0.35);
+      o2.stop(ctx.currentTime + 0.65);
+
+    } catch(e) {
+      // Fallback — HTML audio element
+      const audio = document.getElementById("orderAlert");
+      if (audio) {
+        audio.currentTime = 0;
+        audio.play().catch(() => {});
+      }
     }
   }
 
