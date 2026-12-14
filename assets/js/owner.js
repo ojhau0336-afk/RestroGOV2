@@ -304,31 +304,53 @@ const OwnerApp = (() => {
     // Remove old listener first
     ref.off("value");
 
-    let prevOrders = {}; // track previous order statuses
+    // Request browser notification permission
+    if ("Notification" in window && Notification.permission === "default") {
+      Notification.requestPermission();
+    }
+
+    let prevOrders = {};
+    let isFirstLoad = true;
 
     ref.on("value", (snap) => {
       const data = snap.val() || {};
-      const newOrders = data;
 
-      // Detect status changes — show toast notification
-      Object.entries(newOrders).forEach(([id, order]) => {
-        const prev = prevOrders[id];
-        if (prev && prev.status !== order.status) {
-          const sym = cfg.currencySymbol || "₹";
+      if (!isFirstLoad) {
+        Object.entries(data).forEach(([id, order]) => {
+          const prev = prevOrders[id];
+          const sym  = cfg.currencySymbol || "₹";
           const table = order.tableNumber || "—";
-          const labels = {
-            preparing: `🔥 Order preparing — ${table}`,
-            ready:     `✅ Order ready to serve — ${table}`,
-            completed: `🏁 Order completed — ${table}`
-          };
-          if (labels[order.status]) {
-            Toast.info(labels[order.status]);
-          }
-        }
-      });
 
-      prevOrders = { ...newOrders };
-      allOrders  = Object.values(data).sort((a,b) => b.createdAt - a.createdAt);
+          // New order aaya
+          if (!prev && order.status === "new") {
+            // Toast
+            Toast.success(`🆕 Naya Order! ${table} — ${sym}${order.total || 0}`);
+            // Sound
+            playOwnerAlert("new");
+            // Browser notification
+            showBrowserNotif("🆕 Naya Order!", `${table} — ${sym}${order.total || 0}`);
+          }
+
+          // Status change
+          if (prev && prev.status !== order.status) {
+            const labels = {
+              preparing: { msg: `🔥 Preparing — ${table}`,         sound: "preparing" },
+              ready:     { msg: `✅ Ready to Serve — ${table}`,    sound: "ready"     },
+              completed: { msg: `🏁 Completed — ${table}`,         sound: "done"      }
+            };
+            const info = labels[order.status];
+            if (info) {
+              Toast.info(info.msg);
+              playOwnerAlert(info.sound);
+              showBrowserNotif("RestroGo Kitchen Update", info.msg);
+            }
+          }
+        });
+      }
+
+      isFirstLoad = false;
+      prevOrders  = { ...data };
+      allOrders   = Object.values(data).sort((a,b) => b.createdAt - a.createdAt);
       renderOverviewStats();
       renderRecentOrders();
       renderAllOrders();
@@ -336,6 +358,56 @@ const OwnerApp = (() => {
     }, (err) => {
       console.error("Orders listener error:", err);
     });
+  }
+
+  // ── OWNER SOUND ALERTS ──
+  function playOwnerAlert(type) {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const sounds = {
+        new:       { freq1: 523, freq2: 659, freq3: 784 }, // Do-Mi-Sol (happy)
+        preparing: { freq1: 440, freq2: 554, freq3: 0   }, // Aa-Do
+        ready:     { freq1: 659, freq2: 784, freq3: 1046 }, // Mi-Sol-Do (high)
+        done:      { freq1: 392, freq2: 330, freq3: 0   }  // Sol-Mi (descend)
+      };
+      const s = sounds[type] || sounds.new;
+      let time = ctx.currentTime;
+
+      [s.freq1, s.freq2, s.freq3].filter(Boolean).forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.value = freq;
+        osc.type = "sine";
+        const start = time + i * 0.18;
+        gain.gain.setValueAtTime(0.5, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
+        osc.start(start);
+        osc.stop(start + 0.25);
+      });
+    } catch(e) {}
+  }
+
+  // ── BROWSER NOTIFICATION ──
+  function showBrowserNotif(title, body) {
+    if (!("Notification" in window)) return;
+    if (Notification.permission === "granted") {
+      try {
+        new Notification(title, {
+          body,
+          icon: "https://ojhau0336-afk.github.io/RestroGOV2/assets/icons/icon-192.png",
+          badge: "https://ojhau0336-afk.github.io/RestroGOV2/assets/icons/icon-192.png",
+          tag: "restrogo-order",
+          renotify: true
+        });
+      } catch(e) {}
+    } else if (Notification.permission === "default") {
+      Notification.requestPermission().then(perm => {
+        if (perm === "granted") showBrowserNotif(title, body);
+      });
+    }
+  }
   }
 
   function generateDemoOrders() {
