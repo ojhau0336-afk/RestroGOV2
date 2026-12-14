@@ -170,13 +170,13 @@ const OwnerApp = (() => {
 
       if (!dataListenersAttached) {
         dataListenersAttached = true;
-        // Check subscription before loading data
-        await checkSubscriptionAccess();
         attachTenantListener();
         loadOrders();
         loadMenu();
         loadTables();
         loadSubscriptionStatus();
+        // Check subscription separately — don't block data loading
+        checkSubscriptionAccess();
       }
     });
   }
