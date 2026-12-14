@@ -276,6 +276,14 @@ const OwnerApp = (() => {
     if (tabName === "tables") {
       renderTables();
     }
+    if (tabName === "orders") {
+      renderAllOrders();
+    }
+    if (tabName === "overview") {
+      renderOverviewStats();
+      renderRecentOrders();
+      renderBestSellers();
+    }
   }
 
   /* ─── LOAD ORDERS ─── */
@@ -289,9 +297,13 @@ const OwnerApp = (() => {
       return;
     }
 
-    // Real Firebase
+    // Real Firebase — real-time listener
     const db  = firebase.database();
     const ref = db.ref(`tenants/${cfg.tenantId}/orders`).orderByChild("createdAt").limitToLast(200);
+
+    // Remove old listener first
+    ref.off("value");
+
     ref.on("value", (snap) => {
       const data = snap.val() || {};
       allOrders  = Object.values(data).sort((a,b) => b.createdAt - a.createdAt);
@@ -299,6 +311,8 @@ const OwnerApp = (() => {
       renderRecentOrders();
       renderAllOrders();
       renderBestSellers();
+    }, (err) => {
+      console.error("Orders listener error:", err);
     });
   }
 
