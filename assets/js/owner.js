@@ -408,7 +408,6 @@ const OwnerApp = (() => {
       });
     }
   }
-  }
 
   function generateDemoOrders() {
     const sym  = cfg.currencySymbol || "₹";
