@@ -304,8 +304,30 @@ const OwnerApp = (() => {
     // Remove old listener first
     ref.off("value");
 
+    let prevOrders = {}; // track previous order statuses
+
     ref.on("value", (snap) => {
       const data = snap.val() || {};
+      const newOrders = data;
+
+      // Detect status changes — show toast notification
+      Object.entries(newOrders).forEach(([id, order]) => {
+        const prev = prevOrders[id];
+        if (prev && prev.status !== order.status) {
+          const sym = cfg.currencySymbol || "₹";
+          const table = order.tableNumber || "—";
+          const labels = {
+            preparing: `🔥 Order preparing — ${table}`,
+            ready:     `✅ Order ready to serve — ${table}`,
+            completed: `🏁 Order completed — ${table}`
+          };
+          if (labels[order.status]) {
+            Toast.info(labels[order.status]);
+          }
+        }
+      });
+
+      prevOrders = { ...newOrders };
       allOrders  = Object.values(data).sort((a,b) => b.createdAt - a.createdAt);
       renderOverviewStats();
       renderRecentOrders();
