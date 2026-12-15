@@ -76,6 +76,14 @@
   </div>
 </main>
 
+<!-- ── CALL WAITER BUTTON ── -->
+<div id="callWaiterWrap" style="display:none;position:fixed;bottom:90px;right:20px;z-index:900">
+  <button id="callWaiterBtn" onclick="callWaiter()"
+    style="background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;border:none;border-radius:50px;padding:14px 20px;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 4px 20px rgba(34,197,94,0.4);display:flex;align-items:center;gap:8px;transition:0.2s">
+    🔔 Call Waiter
+  </button>
+</div>
+
 <!-- ── CART BACKDROP ── -->
 <div class="cart-backdrop" id="cartBackdrop" onclick="CartManager.closeCart()"></div>
 

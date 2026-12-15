@@ -167,7 +167,109 @@ document.addEventListener("DOMContentLoaded", () => {
 
   /* ── FADE OBSERVER ── */
   initFadeObserver();
+
+  /* ── CALL WAITER BUTTON ── */
+  setupCallWaiter(cfg);
 });
+
+function setupCallWaiter(cfg) {
+  const tableNum = getParam("table");
+  const wrap = document.getElementById("callWaiterWrap");
+  if (!wrap) return;
+
+  // Load waiter numbers from Firebase or demo
+  async function loadWaiterNumbers() {
+    if (cfg._isDemo) {
+      // Demo mode — show button with demo number
+      showWaiterButton([{ name: "Waiter", phone: "919999999999" }], tableNum);
+      return;
+    }
+    if (!window.isFirebaseReady || !window.isFirebaseReady()) return;
+    try {
+      const db = firebase.database();
+      const snap = await db.ref(`tenants/${cfg.tenantId}/waiters`).get();
+      const data = snap.val();
+      if (!data) return;
+      const waiterList = Object.values(data).filter(w => w.phone && w.phone.length >= 10);
+      if (waiterList.length > 0) {
+        showWaiterButton(waiterList, tableNum);
+      }
+    } catch(e) {
+      console.warn("Waiter load error:", e);
+    }
+  }
+
+  function showWaiterButton(waiterList, table) {
+    wrap.style.display = "block";
+    const btn = document.getElementById("callWaiterBtn");
+    if (!btn) return;
+
+    btn.onclick = () => {
+      // If multiple waiters — show picker
+      if (waiterList.length > 1) {
+        showWaiterPicker(waiterList, table);
+      } else {
+        sendWhatsApp(waiterList[0], table);
+      }
+    };
+  }
+
+  function sendWhatsApp(waiter, table) {
+    const tableTxt = table ? `Table ${table}` : "Meri table";
+    const msg = encodeURIComponent(`🔔 ${tableTxt} pe service chahiye! Kripya jaldi aayein. 🙏`);
+    const phone = waiter.phone.replace(/[^0-9]/g, "");
+    window.open(`https://wa.me/${phone}?text=${msg}`, "_blank");
+    Toast.success(`${waiter.name || "Waiter"} ko message bheja! ✅`);
+  }
+
+  function showWaiterPicker(waiterList, table) {
+    // Simple picker modal
+    const existing = document.getElementById("waiterPickerModal");
+    if (existing) existing.remove();
+
+    const modal = document.createElement("div");
+    modal.id = "waiterPickerModal";
+    modal.style.cssText = `
+      position:fixed;inset:0;background:rgba(0,0,0,0.75);
+      z-index:3000;display:flex;align-items:center;justify-content:center;padding:20px
+    `;
+    modal.innerHTML = `
+      <div style="background:var(--card);border-radius:20px;padding:28px;max-width:320px;width:100%;border:1px solid var(--border)">
+        <h3 style="font-size:18px;font-weight:800;margin-bottom:6px">🔔 Waiter Bulao</h3>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:20px">Kaunse waiter ko bulana hai?</p>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          ${waiterList.map((w, i) => `
+            <button onclick="document.getElementById('waiterPickerModal').remove();sendWaiterMsg(${i})"
+              style="padding:14px;border-radius:12px;background:var(--primary);color:#fff;border:none;font-size:15px;font-weight:700;cursor:pointer">
+              📱 ${sanitize(w.name || `Waiter ${i+1}`)}
+            </button>`).join("")}
+        </div>
+        <button onclick="document.getElementById('waiterPickerModal').remove()"
+          style="margin-top:14px;width:100%;padding:12px;border-radius:12px;background:rgba(255,255,255,0.07);border:1px solid var(--border);color:var(--muted);cursor:pointer;font-size:14px">
+          Cancel
+        </button>
+      </div>`;
+    document.body.appendChild(modal);
+
+    // Store waiter list globally for onclick
+    window._rg_waiterList  = waiterList;
+    window._rg_waiterTable = table;
+  }
+
+  loadWaiterNumbers();
+}
+
+// Global function called from picker modal
+window.sendWaiterMsg = function(i) {
+  const waiter = window._rg_waiterList?.[i];
+  const table  = window._rg_waiterTable;
+  if (!waiter) return;
+  const tableTxt = table ? `Table ${table}` : "Meri table";
+  const msg = encodeURIComponent(`🔔 ${tableTxt} pe service chahiye! Kripya jaldi aayein. 🙏`);
+  const phone = waiter.phone.replace(/[^0-9]/g, "");
+  window.open(`https://wa.me/${phone}?text=${msg}`, "_blank");
+  Toast.success(`${waiter.name || "Waiter"} ko message bheja! ✅`);
+};
 
 /* ─────────────────────────────────────────
    MENU STATE

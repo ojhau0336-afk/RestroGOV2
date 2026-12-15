@@ -383,6 +383,19 @@
         <button class="btn btn-primary btn-sm" onclick="OwnerApp.saveSettings()">💾 Save Preferences</button>
       </div>
 
+      <!-- Waiter WhatsApp -->
+      <div class="settings-card">
+        <h3>📱 Waiter WhatsApp Numbers</h3>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.6">
+          Customer menu pe "Call Waiter" button dikhega. Click karne pe directly waiter ke WhatsApp pe message jayega — screen on ho ya off.
+        </p>
+        <div id="waiterList">
+          <!-- Populated by JS -->
+        </div>
+        <button class="btn btn-outline btn-sm" onclick="OwnerApp.addWaiter()" style="margin-top:12px">+ Waiter Add Karo</button>
+        <button class="btn btn-primary btn-sm" onclick="OwnerApp.saveWaiters()" style="margin-top:12px;margin-left:8px">💾 Save Waiters</button>
+      </div>
+
       <div class="settings-card">
         <h3>💳 Subscription &amp; Plan</h3>
         <div class="form-group">

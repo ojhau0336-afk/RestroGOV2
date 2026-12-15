@@ -127,6 +127,7 @@ const OwnerApp = (() => {
       loadTables();
       loadBrandingFields();
       renderLivePreview();
+      loadWaiters();
       return;
     }
 
@@ -175,8 +176,8 @@ const OwnerApp = (() => {
         loadMenu();
         loadTables();
         loadSubscriptionStatus();
-        // Check subscription separately — don't block data loading
         checkSubscriptionAccess();
+        loadWaiters();
       }
     });
   }
@@ -1045,7 +1046,9 @@ const OwnerApp = (() => {
         <!-- Banner -->
         <div style="height:120px;overflow:hidden;position:relative">
           ${banner
-            ? `<img src="${banner}" style="width:100%;height:100%;object-fit:cover" alt="Banner"/>`
+            ? `<img src="${banner}" 
+            
+            style="width:100%;height:100%;object-fit:cover" alt="Banner"/>`
             : `<div style="width:100%;height:100%;background:linear-gradient(135deg,${primary}33,${primary}11);display:flex;align-items:center;justify-content:center;font-size:40px">${logo}</div>`}
           <div style="position:absolute;bottom:0;left:0;right:0;padding:10px 14px;background:linear-gradient(to top,rgba(0,0,0,0.7),transparent)">
             <div style="font-weight:800;font-size:16px;color:#fff">${sanitize(name)}</div>
@@ -1353,8 +1356,6 @@ const OwnerApp = (() => {
     } catch (err) {
       console.warn("Subscription status load notice:", err);
     }
-  }
-
   /* ─── SETTINGS ─── */
   async function saveSettings() {
     const sym = document.getElementById("settingCurrency")?.value.trim() || "₹";
@@ -1375,6 +1376,87 @@ const OwnerApp = (() => {
     } catch (e) {
       console.error(e);
       Toast.error("Failed to save preferences");
+    }
+  }
+
+  /* ─── WAITER WHATSAPP ─── */
+  let waiters = [];
+
+  function loadWaiters() {
+    if (cfg._isDemo) {
+      waiters = Store.get(`rg_waiters_${cfg.tenantId}`, [
+        { name: "Waiter 1", phone: "" }
+      ]);
+      renderWaiterList();
+      return;
+    }
+    if (!window.isFirebaseReady || !window.isFirebaseReady()) return;
+    const db = firebase.database();
+    db.ref(`tenants/${cfg.tenantId}/waiters`).on("value", (snap) => {
+      const data = snap.val();
+      waiters = data ? Object.values(data) : [{ name: "Waiter 1", phone: "" }];
+      renderWaiterList();
+    });
+  }
+
+  function renderWaiterList() {
+    const container = document.getElementById("waiterList");
+    if (!container) return;
+    if (!waiters.length) {
+      container.innerHTML = `<div style="color:var(--muted);font-size:13px">Koi waiter nahi hai. Add karo!</div>`;
+      return;
+    }
+    container.innerHTML = waiters.map((w, i) => `
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px">
+        <input type="text" value="${sanitize(w.name || '')}" placeholder="Waiter ka naam" class="form-input"
+          style="flex:1" onchange="OwnerApp.updateWaiter(${i},'name',this.value)"/>
+        <input type="tel" value="${sanitize(w.phone || '')}" placeholder="WhatsApp number (91XXXXXXXXXX)" class="form-input"
+          style="flex:2" onchange="OwnerApp.updateWaiter(${i},'phone',this.value)"/>
+        <button onclick="OwnerApp.removeWaiter(${i})"
+          style="background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.3);color:#ef4444;border-radius:8px;padding:8px 12px;cursor:pointer;font-size:13px">🗑️</button>
+      </div>`).join("");
+  }
+
+  function addWaiter() {
+    waiters.push({ name: `Waiter ${waiters.length + 1}`, phone: "" });
+    renderWaiterList();
+  }
+
+  function removeWaiter(i) {
+    waiters.splice(i, 1);
+    renderWaiterList();
+  }
+
+  function updateWaiter(i, field, value) {
+    if (waiters[i]) waiters[i][field] = value;
+  }
+
+  async function saveWaiters() {
+    // Read current values from inputs
+    const nameInputs  = document.querySelectorAll("#waiterList input[type='text']");
+    const phoneInputs = document.querySelectorAll("#waiterList input[type='tel']");
+    nameInputs.forEach((inp, i) => { if (waiters[i]) waiters[i].name  = inp.value.trim(); });
+    phoneInputs.forEach((inp, i) => { if (waiters[i]) waiters[i].phone = inp.value.trim().replace(/\s+/g, ""); });
+
+    if (cfg._isDemo) {
+      Store.set(`rg_waiters_${cfg.tenantId}`, waiters);
+      Toast.success("Waiters saved (demo) ✅");
+      return;
+    }
+    if (!window.isFirebaseReady || !window.isFirebaseReady()) {
+      Toast.error("Firebase not connected");
+      return;
+    }
+    try {
+      const db = firebase.database();
+      const obj = {};
+      waiters.forEach((w, i) => { obj[`w${i}`] = w; });
+      await db.ref(`tenants/${cfg.tenantId}/waiters`).set(obj);
+      Toast.success("Waiters saved! ✅");
+    } catch(e) {
+      Toast.error("Save failed");
+    }
+  }   Toast.error("Failed to save preferences");
     }
   }
 
@@ -1402,7 +1484,9 @@ const OwnerApp = (() => {
     // Tables & QR
     addTable, deleteTable, downloadQR, applyQrBaseUrl, resetQrBaseUrl,
     // Settings & Auth
-    saveSettings, handleAuthAction
+    saveSettings, handleAuthAction,
+    // Waiters
+    addWaiter, removeWaiter, updateWaiter, saveWaiters
   };
 })();
 
