@@ -181,9 +181,9 @@
       <!-- STATS -->
       <div class="adm-stats" id="adminPlatformStats">
         <div class="adm-stat total">   <div class="adm-stat-val" id="statTotal">—</div><div class="adm-stat-lbl">Total Restaurants</div></div>
-        <div class="adm-stat active">  <div class="adm-stat-val" id="statPaid">—</div><div class="adm-stat-lbl">Active Subscriptions</div></div>
-        <div class="adm-stat trial">   <div class="adm-stat-val" id="statTrial">—</div><div class="adm-stat-lbl">Active Trials</div></div>
-        <div class="adm-stat expired"> <div class="adm-stat-val" id="statExpired">—</div><div class="adm-stat-lbl">Expired / Site OFF</div></div>
+        <div class="adm-stat active">  <div class="adm-stat-val" id="statPaid">—</div><div class="adm-stat-lbl">✅ Active (Paid)</div></div>
+        <div class="adm-stat trial">   <div class="adm-stat-val" id="statTrial">—</div><div class="adm-stat-lbl">⏳ Pending Payment</div></div>
+        <div class="adm-stat expired"> <div class="adm-stat-val" id="statExpired">—</div><div class="adm-stat-lbl">❌ Expired / OFF</div></div>
       </div>
 
       <!-- RESTAURANTS TAB (PHASE 1: Individual Control + Bulk Selection) -->
@@ -1000,18 +1000,21 @@
 
   /* ── RENDER STATS & TABLES ── */
   function updatePlatformStats() {
-    let activePaid = 0;
+    let activePaid  = 0;
     let activeTrials = 0;
     let expiredOrOff = 0;
+    let pending      = 0;
 
     allTenants.forEach(t => {
       const eff = getEffectiveRecord(t);
-      if (!eff.websiteEnabled || eff.status === "EXPIRED") {
-        expiredOrOff++;
-      } else if (eff.status === "TRIAL") {
-        activeTrials++;
-      } else if (eff.status === "ACTIVE") {
+      if (eff.status === "PENDING") {
+        pending++;
+      } else if (eff.status === "ACTIVE" && eff.websiteEnabled) {
         activePaid++;
+      } else if (eff.status === "TRIAL" && eff.websiteEnabled) {
+        activeTrials++;
+      } else {
+        expiredOrOff++;
       }
     });
 
@@ -1019,6 +1022,12 @@
     document.getElementById("statPaid").textContent    = activePaid;
     document.getElementById("statTrial").textContent   = activeTrials;
     document.getElementById("statExpired").textContent = expiredOrOff;
+
+    // Show pending count in title if any
+    const pendingEl = document.getElementById("statTotal");
+    if (pendingEl && pending > 0) {
+      pendingEl.textContent = `${allTenants.length} (${pending} pending)`;
+    }
   }
 
   function getFilteredTenants() {
