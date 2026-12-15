@@ -1356,6 +1356,8 @@ const OwnerApp = (() => {
     } catch (err) {
       console.warn("Subscription status load notice:", err);
     }
+  }
+
   /* ─── SETTINGS ─── */
   async function saveSettings() {
     const sym = document.getElementById("settingCurrency")?.value.trim() || "₹";
