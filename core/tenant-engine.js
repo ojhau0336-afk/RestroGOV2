@@ -302,7 +302,16 @@ const TenantEngine = (() => {
 
   /** Merge live updates into the active config */
   function updateConfig(patch) {
-    _config = { ...(_config || {}), ...(patch || {}) };
+    if (!patch) return _config;
+    // For real tenants: patch fields override only if they have actual values
+    const merged = { ...(_config || {}) };
+    Object.entries(patch).forEach(([key, val]) => {
+      // Always set these keys
+      if (val !== undefined && val !== null && val !== "") {
+        merged[key] = val;
+      }
+    });
+    _config = merged;
     if (!_config.categories || !_config.categories.length) {
       _config.categories = getDefaultCategories(_config.businessType);
     }
