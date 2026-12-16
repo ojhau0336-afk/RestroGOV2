@@ -191,11 +191,9 @@ const OwnerApp = (() => {
       const val     = snap.val() || {};
       const profile = val.profile || {};
       const config  = val.config  || {};
-      // Merge profile + config, profile takes priority for display fields
       const merged = { 
         ...config, 
         ...profile,
-        // Keep config colors/theme
         primaryColor:   config.primaryColor   || profile.primaryColor,
         secondaryColor: config.secondaryColor || profile.secondaryColor,
         bgColor:        config.bgColor        || profile.bgColor,
@@ -210,10 +208,13 @@ const OwnerApp = (() => {
         currencySymbol: config.currencySymbol || profile.currencySymbol || "₹"
       };
       cfg = TenantEngine.updateConfig({ ...cfg, ...merged, tenantId: cfg.tenantId, _isDemo: false });
+
       const currEl = document.getElementById("settingCurrency");
       if (currEl && cfg.currencySymbol) currEl.value = cfg.currencySymbol;
-      updateOwnerBranding(cfg);
+
+      // Apply theme immediately on every update
       TenantEngine.applyTheme(cfg);
+      updateOwnerBranding(cfg);
       populateCategorySelect();
       loadBrandingFields();
       renderLivePreview();
@@ -690,10 +691,37 @@ const OwnerApp = (() => {
     cfg.primaryColor=primary; cfg.bgColor=bg; cfg.cardColor=card; cfg.textColor=text;
     TenantEngine.applyTheme(cfg);
     if (cfg._isDemo) { Toast.success("Colors saved (demo)"); return; }
-    saveBrandingFieldToFirebase("colors", { primaryColor:primary, bgColor:bg, cardColor:card, textColor:text });
+    if (!window.isFirebaseReady||!window.isFirebaseReady()) { Toast.error("Firebase not connected"); return; }
+    const db = firebase.database();
+    const colorData = { primaryColor:primary, bgColor:bg, cardColor:card, textColor:text };
+    // Save to BOTH config and profile so it loads on refresh
+    Promise.all([
+      db.ref(`tenants/${cfg.tenantId}/config`).update(colorData),
+      db.ref(`tenants/${cfg.tenantId}/profile`).update(colorData)
+    ]).then(() => Toast.success("Colors saved ✅"))
+      .catch(err => Toast.error("Failed: " + err.message));
   }
 
-  function applyPreset(demoKey) {
+  function saveBusinessInfo() {
+    const name    = document.getElementById("brandingBusinessName")?.value.trim();
+    const tagline = document.getElementById("brandingTagline")?.value.trim();
+    const address = document.getElementById("brandingAddress")?.value.trim();
+    const phone   = document.getElementById("brandingPhone")?.value.trim();
+    const hours   = document.getElementById("brandingHours")?.value.trim();
+    if (!name) { Toast.error("Business name is required"); return; }
+    cfg.businessName=name; cfg.tagline=tagline; cfg.address=address; cfg.phone=phone; cfg.hours=hours;
+    document.getElementById("sbRestaurantName").textContent = name;
+    renderLivePreview();
+    if (cfg._isDemo) { Toast.success("Business info saved (demo)"); return; }
+    if (!window.isFirebaseReady||!window.isFirebaseReady()) { Toast.error("Firebase not connected"); return; }
+    const db = firebase.database();
+    const profileData = { businessName:name, tagline, address, phone, hours };
+    Promise.all([
+      db.ref(`tenants/${cfg.tenantId}/profile`).update(profileData),
+      db.ref(`tenants/${cfg.tenantId}/config`).update(profileData)
+    ]).then(() => Toast.success("Business info saved ✅"))
+      .catch(err => Toast.error("Failed: " + err.message));
+  }
     const p = TenantEngine.DEMO_CONFIGS[demoKey]; if (!p) return;
     document.getElementById("colorPrimary").value    = p.primaryColor;
     document.getElementById("colorBg").value         = p.bgColor;
