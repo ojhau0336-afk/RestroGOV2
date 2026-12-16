@@ -191,30 +191,42 @@ const OwnerApp = (() => {
       const val     = snap.val() || {};
       const profile = val.profile || {};
       const config  = val.config  || {};
-      const merged = { 
-        ...config, 
-        ...profile,
-        primaryColor:   config.primaryColor   || profile.primaryColor,
-        secondaryColor: config.secondaryColor || profile.secondaryColor,
-        bgColor:        config.bgColor        || profile.bgColor,
-        cardColor:      config.cardColor      || profile.cardColor,
-        textColor:      config.textColor      || profile.textColor,
-        fontHeading:    config.fontHeading    || profile.fontHeading,
-        fontBody:       config.fontBody       || profile.fontBody,
-        heroImage:      config.heroImage      || profile.heroImage,
-        logoUrl:        config.logoUrl        || profile.logoUrl,
-        logo:           config.logo           || profile.logo,
-        categories:     config.categories     || profile.categories,
-        currencySymbol: config.currencySymbol || profile.currencySymbol || "₹"
-      };
-      cfg = TenantEngine.updateConfig({ ...cfg, ...merged, tenantId: cfg.tenantId, _isDemo: false });
+
+      // config has colors/theme, profile has business info
+      // config takes priority for visual fields
+      cfg = TenantEngine.updateConfig({
+        ...cfg,
+        // Business info from profile
+        businessName:   profile.businessName   || cfg.businessName,
+        tagline:        profile.tagline        || cfg.tagline,
+        address:        profile.address        || cfg.address,
+        phone:          profile.phone          || cfg.phone,
+        hours:          profile.hours          || cfg.hours,
+        ownerEmail:     profile.ownerEmail     || cfg.ownerEmail,
+        // Visual/theme from config (saved there by saveColors)
+        primaryColor:   config.primaryColor    || profile.primaryColor   || cfg.primaryColor,
+        bgColor:        config.bgColor         || profile.bgColor        || cfg.bgColor,
+        cardColor:      config.cardColor       || profile.cardColor      || cfg.cardColor,
+        textColor:      config.textColor       || profile.textColor      || cfg.textColor,
+        secondaryColor: config.secondaryColor  || cfg.secondaryColor,
+        fontHeading:    config.fontHeading     || cfg.fontHeading,
+        fontBody:       config.fontBody        || cfg.fontBody,
+        heroImage:      config.heroImage       || profile.heroImage      || cfg.heroImage,
+        logoUrl:        config.logoUrl         || profile.logoUrl        || cfg.logoUrl,
+        logo:           config.logo            || profile.logo           || cfg.logo,
+        categories:     config.categories      || cfg.categories,
+        currencySymbol: config.currencySymbol  || cfg.currencySymbol     || "₹",
+        banners:        config.banners         || cfg.banners,
+        tenantId:       cfg.tenantId,
+        _isDemo:        false
+      });
+
+      TenantEngine.applyTheme(cfg);
+      updateOwnerBranding(cfg);
 
       const currEl = document.getElementById("settingCurrency");
       if (currEl && cfg.currencySymbol) currEl.value = cfg.currencySymbol;
 
-      // Apply theme immediately on every update
-      TenantEngine.applyTheme(cfg);
-      updateOwnerBranding(cfg);
       populateCategorySelect();
       loadBrandingFields();
       renderLivePreview();
@@ -551,16 +563,18 @@ const OwnerApp = (() => {
   /* ─── BRANDING ─── */
   function loadBrandingFields() {
     const cp = document.getElementById("colorPrimary"); if (!cp) return;
-    cp.value = cfg.primaryColor||"#e05c1a";
-    document.getElementById("colorBg").value    = cfg.bgColor||"#111111";
-    document.getElementById("colorCard").value  = cfg.cardColor||"#1e1e1e";
-    document.getElementById("colorText").value  = cfg.textColor||"#f8f8f8";
-    document.getElementById("colorPrimaryHex").value = cfg.primaryColor||"#e05c1a";
-    document.getElementById("colorBgHex").value      = cfg.bgColor||"#111111";
-    document.getElementById("colorCardHex").value    = cfg.cardColor||"#1e1e1e";
-    document.getElementById("colorTextHex").value    = cfg.textColor||"#f8f8f8";
 
-    const f = (id, val) => { const el=document.getElementById(id); if(el) el.value=val||""; };
+    // Load from cfg (which comes from Firebase via attachTenantListener)
+    cp.value = cfg.primaryColor || "#e05c1a";
+    document.getElementById("colorBg").value    = cfg.bgColor    || "#111111";
+    document.getElementById("colorCard").value  = cfg.cardColor  || "#1e1e1e";
+    document.getElementById("colorText").value  = cfg.textColor  || "#f8f8f8";
+    document.getElementById("colorPrimaryHex").value = cfg.primaryColor || "#e05c1a";
+    document.getElementById("colorBgHex").value      = cfg.bgColor      || "#111111";
+    document.getElementById("colorCardHex").value    = cfg.cardColor    || "#1e1e1e";
+    document.getElementById("colorTextHex").value    = cfg.textColor    || "#f8f8f8";
+
+    const f = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ""; };
     f("brandingBusinessName", cfg.businessName);
     f("brandingTagline",      cfg.tagline);
     f("brandingAddress",      cfg.address);
@@ -570,17 +584,23 @@ const OwnerApp = (() => {
     if (cfg.heroImage) {
       const img = document.getElementById("bannerPreviewImg");
       const ph  = document.getElementById("bannerPlaceholder");
-      if (img) { img.src=cfg.heroImage; img.style.display="block"; }
-      if (ph)  ph.style.display="none";
+      if (img) { img.src = cfg.heroImage; img.style.display = "block"; }
+      if (ph)  ph.style.display = "none";
     }
+
     const logoPreview = document.getElementById("logoPreview");
     if (logoPreview) {
       logoPreview.innerHTML = cfg.logoUrl
-        ? `<img src="${cfg.logoUrl}" alt="Logo"/>`
-        : `<span style="font-size:48px">${sanitize(cfg.logo||"🍽️")}</span>`;
+        ? `<img src="${cfg.logoUrl}" alt="Logo" style="width:100%;height:100%;object-fit:cover;border-radius:12px"/>`
+        : `<span style="font-size:48px">${sanitize(cfg.logo || "🍽️")}</span>`;
     }
     const emojiInput = document.getElementById("logoEmojiInput");
-    if (emojiInput) emojiInput.value = cfg.logo||"";
+    if (emojiInput) emojiInput.value = cfg.logo || "";
+
+    // Also update open preview link
+    const demoKey = Object.keys(TenantEngine.DEMO_CONFIGS).find(k => TenantEngine.DEMO_CONFIGS[k].tenantId === cfg.tenantId);
+    const previewUrl = cfg._isDemo ? `menu.html?demo=${demoKey||"restaurant"}` : `menu.html?restaurant=${cfg.tenantId}`;
+    document.getElementById("openPreviewLink")?.setAttribute("href", previewUrl);
   }
 
   async function handleLogoUpload(event) {
