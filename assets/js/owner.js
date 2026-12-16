@@ -188,11 +188,32 @@ const OwnerApp = (() => {
   function attachTenantListener() {
     const db = firebase.database();
     db.ref(`tenants/${cfg.tenantId}`).on("value", (snap) => {
-      const val = snap.val() || {};
-      cfg = TenantEngine.updateConfig({ ...cfg, ...(val.profile||{}), ...(val.config||{}), _isDemo: false });
+      const val     = snap.val() || {};
+      const profile = val.profile || {};
+      const config  = val.config  || {};
+      // Merge profile + config, profile takes priority for display fields
+      const merged = { 
+        ...config, 
+        ...profile,
+        // Keep config colors/theme
+        primaryColor:   config.primaryColor   || profile.primaryColor,
+        secondaryColor: config.secondaryColor || profile.secondaryColor,
+        bgColor:        config.bgColor        || profile.bgColor,
+        cardColor:      config.cardColor      || profile.cardColor,
+        textColor:      config.textColor      || profile.textColor,
+        fontHeading:    config.fontHeading    || profile.fontHeading,
+        fontBody:       config.fontBody       || profile.fontBody,
+        heroImage:      config.heroImage      || profile.heroImage,
+        logoUrl:        config.logoUrl        || profile.logoUrl,
+        logo:           config.logo           || profile.logo,
+        categories:     config.categories     || profile.categories,
+        currencySymbol: config.currencySymbol || profile.currencySymbol || "₹"
+      };
+      cfg = TenantEngine.updateConfig({ ...cfg, ...merged, tenantId: cfg.tenantId, _isDemo: false });
       const currEl = document.getElementById("settingCurrency");
       if (currEl && cfg.currencySymbol) currEl.value = cfg.currencySymbol;
       updateOwnerBranding(cfg);
+      TenantEngine.applyTheme(cfg);
       populateCategorySelect();
       loadBrandingFields();
       renderLivePreview();
@@ -700,15 +721,33 @@ const OwnerApp = (() => {
   }
 
   async function saveBrandingFieldToFirebase(field, value) {
-    if (!window.isFirebaseReady||!window.isFirebaseReady()) { Toast.error("Firebase not connected"); return; }
+    if (!window.isFirebaseReady || !window.isFirebaseReady()) { 
+      Toast.error("Firebase not connected — changes won't persist after refresh"); 
+      return; 
+    }
     try {
       const db = firebase.database();
-      if (field==="profile") await db.ref(`tenants/${cfg.tenantId}/profile`).update(value);
-      else if (field==="colors") await db.ref(`tenants/${cfg.tenantId}/config`).update(value);
-      else if (typeof value==="object") await db.ref(`tenants/${cfg.tenantId}/config`).update(value);
-      else await db.ref(`tenants/${cfg.tenantId}/config/${field}`).set(value);
-      Toast.success("Saved successfully");
-    } catch(err) { console.error(err); Toast.error("Failed to save"); }
+      if (field === "profile") {
+        await db.ref(`tenants/${cfg.tenantId}/profile`).update(value);
+      } else if (field === "colors") {
+        await db.ref(`tenants/${cfg.tenantId}/config`).update(value);
+      } else if (field === "logoUpdate") {
+        // Logo can be in both profile and config
+        await db.ref(`tenants/${cfg.tenantId}/config`).update(value);
+        await db.ref(`tenants/${cfg.tenantId}/profile`).update(value);
+      } else if (field === "heroImage") {
+        await db.ref(`tenants/${cfg.tenantId}/config/heroImage`).set(value);
+        await db.ref(`tenants/${cfg.tenantId}/profile/heroImage`).set(value);
+      } else if (typeof value === "object") {
+        await db.ref(`tenants/${cfg.tenantId}/config`).update(value);
+      } else {
+        await db.ref(`tenants/${cfg.tenantId}/config/${field}`).set(value);
+      }
+      Toast.success("Saved ✅");
+    } catch (err) { 
+      console.error(err); 
+      Toast.error("Failed to save: " + err.message); 
+    }
   }
 
   /* ─── LIVE PREVIEW ─── */
