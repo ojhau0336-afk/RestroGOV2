@@ -170,13 +170,20 @@ const OwnerApp = (() => {
             phone:          profile.phone          || cfg.phone,
             hours:          profile.hours          || cfg.hours,
             primaryColor:   config.primaryColor    || cfg.primaryColor,
+            secondaryColor: config.secondaryColor  || cfg.secondaryColor,
             bgColor:        config.bgColor         || cfg.bgColor,
             cardColor:      config.cardColor       || cfg.cardColor,
             textColor:      config.textColor       || cfg.textColor,
+            mutedColor:     config.mutedColor      || cfg.mutedColor,
+            accentColor:    config.accentColor     || cfg.accentColor,
+            fontHeading:    config.fontHeading     || cfg.fontHeading,
+            fontBody:       config.fontBody        || cfg.fontBody,
             heroImage:      config.heroImage       || profile.heroImage || cfg.heroImage,
             logoUrl:        config.logoUrl         || profile.logoUrl   || cfg.logoUrl,
             logo:           config.logo            || profile.logo      || cfg.logo,
+            categories:     config.categories      || cfg.categories,
             currencySymbol: config.currencySymbol  || cfg.currencySymbol || "₹",
+            banners:        config.banners         || cfg.banners,
             tenantId:       cfg.tenantId,
             _isDemo:        false
           });
@@ -752,13 +759,12 @@ const OwnerApp = (() => {
     TenantEngine.applyTheme(cfg);
     if (cfg._isDemo) { Toast.success("Colors saved (demo)"); return; }
     if (!window.isFirebaseReady||!window.isFirebaseReady()) { Toast.error("Firebase not connected"); return; }
-    const db = firebase.database();
-    const colorData = { primaryColor:primary, bgColor:bg, cardColor:card, textColor:text };
-    // Save to BOTH config and profile so it loads on refresh
-    Promise.all([
-      db.ref(`tenants/${cfg.tenantId}/config`).update(colorData),
-      db.ref(`tenants/${cfg.tenantId}/profile`).update(colorData)
-    ]).then(() => Toast.success("Colors saved ✅"))
+    firebase.database().ref(`tenants/${cfg.tenantId}/config`).update({
+      primaryColor: primary,
+      bgColor:      bg,
+      cardColor:    card,
+      textColor:    text
+    }).then(() => Toast.success("Colors saved ✅"))
       .catch(err => Toast.error("Failed: " + err.message));
   }
 
@@ -774,12 +780,9 @@ const OwnerApp = (() => {
     renderLivePreview();
     if (cfg._isDemo) { Toast.success("Business info saved (demo)"); return; }
     if (!window.isFirebaseReady||!window.isFirebaseReady()) { Toast.error("Firebase not connected"); return; }
-    const db = firebase.database();
-    const profileData = { businessName:name, tagline, address, phone, hours };
-    Promise.all([
-      db.ref(`tenants/${cfg.tenantId}/profile`).update(profileData),
-      db.ref(`tenants/${cfg.tenantId}/config`).update(profileData)
-    ]).then(() => Toast.success("Business info saved ✅"))
+    firebase.database().ref(`tenants/${cfg.tenantId}/profile`).update({
+      businessName: name, tagline, address, phone, hours
+    }).then(() => Toast.success("Business info saved ✅"))
       .catch(err => Toast.error("Failed: " + err.message));
   }
 
