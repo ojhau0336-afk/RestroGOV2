@@ -153,38 +153,38 @@ const OwnerApp = (() => {
         checkSubscriptionAccess();
         loadWaiters();
 
-        // Also directly load branding from Firebase once on login
-        // so fields are populated before the listener fires
+        // Load branding directly from Firebase on login
         try {
           const db2 = firebase.database();
-          db2.ref(`tenants/${cfg.tenantId}`).once("value", (snap) => {
-            const val     = snap.val() || {};
-            const profile = val.profile || {};
-            const config  = val.config  || {};
-            cfg = TenantEngine.updateConfig({
-              ...cfg,
-              businessName:   profile.businessName   || cfg.businessName,
-              tagline:        profile.tagline        || cfg.tagline,
-              address:        profile.address        || cfg.address,
-              phone:          profile.phone          || cfg.phone,
-              hours:          profile.hours          || cfg.hours,
-              primaryColor:   config.primaryColor    || cfg.primaryColor,
-              bgColor:        config.bgColor         || cfg.bgColor,
-              cardColor:      config.cardColor       || cfg.cardColor,
-              textColor:      config.textColor       || cfg.textColor,
-              heroImage:      config.heroImage       || profile.heroImage || cfg.heroImage,
-              logoUrl:        config.logoUrl         || profile.logoUrl   || cfg.logoUrl,
-              logo:           config.logo            || profile.logo      || cfg.logo,
-              currencySymbol: config.currencySymbol  || cfg.currencySymbol || "₹",
-              tenantId:       cfg.tenantId,
-              _isDemo:        false
-            });
-            TenantEngine.applyTheme(cfg);
-            updateOwnerBranding(cfg);
-            loadBrandingFields();
-            renderLivePreview();
+          const [profileSnap, configSnap] = await Promise.all([
+            db2.ref(`tenants/${cfg.tenantId}/profile`).once("value"),
+            db2.ref(`tenants/${cfg.tenantId}/config`).once("value")
+          ]);
+          const profile = profileSnap.val() || {};
+          const config  = configSnap.val()  || {};
+          cfg = TenantEngine.updateConfig({
+            ...cfg,
+            businessName:   profile.businessName   || cfg.businessName,
+            tagline:        profile.tagline        || cfg.tagline,
+            address:        profile.address        || cfg.address,
+            phone:          profile.phone          || cfg.phone,
+            hours:          profile.hours          || cfg.hours,
+            primaryColor:   config.primaryColor    || cfg.primaryColor,
+            bgColor:        config.bgColor         || cfg.bgColor,
+            cardColor:      config.cardColor       || cfg.cardColor,
+            textColor:      config.textColor       || cfg.textColor,
+            heroImage:      config.heroImage       || profile.heroImage || cfg.heroImage,
+            logoUrl:        config.logoUrl         || profile.logoUrl   || cfg.logoUrl,
+            logo:           config.logo            || profile.logo      || cfg.logo,
+            currencySymbol: config.currencySymbol  || cfg.currencySymbol || "₹",
+            tenantId:       cfg.tenantId,
+            _isDemo:        false
           });
-        } catch(e) {}
+          TenantEngine.applyTheme(cfg);
+          updateOwnerBranding(cfg);
+          loadBrandingFields();
+          renderLivePreview();
+        } catch(e) { console.warn("Branding load error:", e); }
       }
     });
   }
@@ -220,46 +220,53 @@ const OwnerApp = (() => {
   /* ─── TENANT LISTENER ─── */
   function attachTenantListener() {
     const db = firebase.database();
-    db.ref(`tenants/${cfg.tenantId}`).on("value", (snap) => {
-      const val     = snap.val() || {};
-      const profile = val.profile || {};
-      const config  = val.config  || {};
-
-      // config has colors/theme, profile has business info
-      // config takes priority for visual fields
+    // Listen to profile and config separately — not root tenants node
+    db.ref(`tenants/${cfg.tenantId}/profile`).on("value", (snap) => {
+      const profile = snap.val() || {};
       cfg = TenantEngine.updateConfig({
         ...cfg,
-        // Business info from profile
-        businessName:   profile.businessName   || cfg.businessName,
-        tagline:        profile.tagline        || cfg.tagline,
-        address:        profile.address        || cfg.address,
-        phone:          profile.phone          || cfg.phone,
-        hours:          profile.hours          || cfg.hours,
-        ownerEmail:     profile.ownerEmail     || cfg.ownerEmail,
-        // Visual/theme from config (saved there by saveColors)
-        primaryColor:   config.primaryColor    || profile.primaryColor   || cfg.primaryColor,
-        bgColor:        config.bgColor         || profile.bgColor        || cfg.bgColor,
-        cardColor:      config.cardColor       || profile.cardColor      || cfg.cardColor,
-        textColor:      config.textColor       || profile.textColor      || cfg.textColor,
-        secondaryColor: config.secondaryColor  || cfg.secondaryColor,
-        fontHeading:    config.fontHeading     || cfg.fontHeading,
-        fontBody:       config.fontBody        || cfg.fontBody,
-        heroImage:      config.heroImage       || profile.heroImage      || cfg.heroImage,
-        logoUrl:        config.logoUrl         || profile.logoUrl        || cfg.logoUrl,
-        logo:           config.logo            || profile.logo           || cfg.logo,
-        categories:     config.categories      || cfg.categories,
-        currencySymbol: config.currencySymbol  || cfg.currencySymbol     || "₹",
-        banners:        config.banners         || cfg.banners,
+        businessName: profile.businessName || cfg.businessName,
+        tagline:      profile.tagline      || cfg.tagline,
+        address:      profile.address      || cfg.address,
+        phone:        profile.phone        || cfg.phone,
+        hours:        profile.hours        || cfg.hours,
+        heroImage:    profile.heroImage    || cfg.heroImage,
+        logoUrl:      profile.logoUrl      || cfg.logoUrl,
+        logo:         profile.logo         || cfg.logo,
+        tenantId:     cfg.tenantId,
+        _isDemo:      false
+      });
+      updateOwnerBranding(cfg);
+      const currEl = document.getElementById("settingCurrency");
+      if (currEl && cfg.currencySymbol) currEl.value = cfg.currencySymbol;
+      populateCategorySelect();
+      loadBrandingFields();
+      renderLivePreview();
+    });
+
+    db.ref(`tenants/${cfg.tenantId}/config`).on("value", (snap) => {
+      const config = snap.val() || {};
+      cfg = TenantEngine.updateConfig({
+        ...cfg,
+        primaryColor:   config.primaryColor   || cfg.primaryColor,
+        bgColor:        config.bgColor        || cfg.bgColor,
+        cardColor:      config.cardColor      || cfg.cardColor,
+        textColor:      config.textColor      || cfg.textColor,
+        secondaryColor: config.secondaryColor || cfg.secondaryColor,
+        fontHeading:    config.fontHeading    || cfg.fontHeading,
+        fontBody:       config.fontBody       || cfg.fontBody,
+        heroImage:      config.heroImage      || cfg.heroImage,
+        logoUrl:        config.logoUrl        || cfg.logoUrl,
+        logo:           config.logo           || cfg.logo,
+        categories:     config.categories     || cfg.categories,
+        currencySymbol: config.currencySymbol || cfg.currencySymbol || "₹",
         tenantId:       cfg.tenantId,
         _isDemo:        false
       });
-
       TenantEngine.applyTheme(cfg);
       updateOwnerBranding(cfg);
-
       const currEl = document.getElementById("settingCurrency");
       if (currEl && cfg.currencySymbol) currEl.value = cfg.currencySymbol;
-
       populateCategorySelect();
       loadBrandingFields();
       renderLivePreview();
