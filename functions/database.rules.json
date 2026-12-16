@@ -33,6 +33,11 @@
           ".write": "auth != null && (root.child('platformAdmins').child(auth.uid).val() === true || root.child('userAccess').child(auth.uid).child($tenantId).val() === 'owner')"
         },
 
+        "waiters": {
+          ".read": true,
+          ".write": "auth != null && (root.child('platformAdmins').child(auth.uid).val() === true || root.child('userAccess').child(auth.uid).child($tenantId).val() === 'owner')"
+        },
+
         "orders": {
           ".read": "auth != null && (root.child('platformAdmins').child(auth.uid).val() === true || root.child('userAccess').child(auth.uid).child($tenantId).val() !== null)",
           ".indexOn": ["createdAt", "status"],
