@@ -722,6 +722,8 @@ const OwnerApp = (() => {
     ]).then(() => Toast.success("Business info saved ✅"))
       .catch(err => Toast.error("Failed: " + err.message));
   }
+
+  function applyPreset(demoKey) {
     const p = TenantEngine.DEMO_CONFIGS[demoKey]; if (!p) return;
     document.getElementById("colorPrimary").value    = p.primaryColor;
     document.getElementById("colorBg").value         = p.bgColor;
