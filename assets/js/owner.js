@@ -152,6 +152,39 @@ const OwnerApp = (() => {
         loadSubscriptionStatus();
         checkSubscriptionAccess();
         loadWaiters();
+
+        // Also directly load branding from Firebase once on login
+        // so fields are populated before the listener fires
+        try {
+          const db2 = firebase.database();
+          db2.ref(`tenants/${cfg.tenantId}`).once("value", (snap) => {
+            const val     = snap.val() || {};
+            const profile = val.profile || {};
+            const config  = val.config  || {};
+            cfg = TenantEngine.updateConfig({
+              ...cfg,
+              businessName:   profile.businessName   || cfg.businessName,
+              tagline:        profile.tagline        || cfg.tagline,
+              address:        profile.address        || cfg.address,
+              phone:          profile.phone          || cfg.phone,
+              hours:          profile.hours          || cfg.hours,
+              primaryColor:   config.primaryColor    || cfg.primaryColor,
+              bgColor:        config.bgColor         || cfg.bgColor,
+              cardColor:      config.cardColor       || cfg.cardColor,
+              textColor:      config.textColor       || cfg.textColor,
+              heroImage:      config.heroImage       || profile.heroImage || cfg.heroImage,
+              logoUrl:        config.logoUrl         || profile.logoUrl   || cfg.logoUrl,
+              logo:           config.logo            || profile.logo      || cfg.logo,
+              currencySymbol: config.currencySymbol  || cfg.currencySymbol || "₹",
+              tenantId:       cfg.tenantId,
+              _isDemo:        false
+            });
+            TenantEngine.applyTheme(cfg);
+            updateOwnerBranding(cfg);
+            loadBrandingFields();
+            renderLivePreview();
+          });
+        } catch(e) {}
       }
     });
   }

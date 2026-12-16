@@ -331,10 +331,12 @@ function loadMenu(cfg) {
 
     buildCategoryTabs(activeCfg);
     renderMenu(activeCfg, (document.getElementById("menuSearch") || {}).value?.trim() || "", MenuState.activeCategory);
-    document.getElementById("menuSkeleton").style.display = "none";
+    const skEl = document.getElementById("menuSkeleton");
+    if (skEl) skEl.style.display = "none";
   }, (err) => {
     console.error("Menu load error:", err);
-    document.getElementById("menuSkeleton").innerHTML = `
+    const skEl = document.getElementById("menuSkeleton");
+    if (skEl) skEl.innerHTML = `
       <div class="empty-state">
         <div class="empty-icon">⚠️</div>
         <h3>Could not load menu</h3>
