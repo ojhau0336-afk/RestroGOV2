@@ -91,7 +91,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const db = firebase.database();
 
-      // First check if site is active
+      // Check if site is active
       db.ref(`tenants/${cfg.tenantId}/siteStatus`).get().then(snap => {
         const site = snap.val();
         if (site && site.websiteEnabled === false) {
@@ -101,29 +101,62 @@ document.addEventListener("DOMContentLoaded", () => {
             <div class="empty-state" style="padding:80px 24px">
               <div class="empty-icon">🔒</div>
               <h3>Restaurant Currently Offline</h3>
-              <p>This restaurant's online ordering is temporarily unavailable. Please visit us in person or check back later.</p>
+              <p>This restaurant's online ordering is temporarily unavailable.</p>
             </div>`;
           return;
         }
       }).catch(() => {});
 
-      db.ref(`tenants/${cfg.tenantId}`).on("value", (snap) => {
-        const val = snap.val();
-        if (!val) {
-          document.getElementById("heroBusinessName").textContent = "Restaurant Not Found";
-          document.getElementById("menuSkeleton").style.display = "none";
-          document.getElementById("menuBody").innerHTML = `
-            <div class="empty-state">
-              <div class="empty-icon">🍽️</div>
-              <h3>Restaurant not found</h3>
-              <p>This QR link or restaurant ID is invalid or no longer active.</p>
-              <a href="index.html" class="btn btn-primary btn-sm" style="margin-top:12px">← Back to RestroGo</a>
-            </div>`;
-          return;
+      // Listen to profile and config SEPARATELY (not root tenants node)
+      db.ref(`tenants/${cfg.tenantId}/profile`).on("value", (snap) => {
+        const profile = snap.val();
+        if (!profile) return;
+        const merged = TenantEngine.updateConfig({
+          ...TenantEngine.getConfig(),
+          businessName: profile.businessName,
+          tagline:      profile.tagline,
+          address:      profile.address,
+          hours:        profile.hours,
+          heroImage:    profile.heroImage || TenantEngine.getConfig()?.heroImage,
+          logoUrl:      profile.logoUrl   || TenantEngine.getConfig()?.logoUrl,
+          logo:         profile.logo      || TenantEngine.getConfig()?.logo,
+          tenantId:     cfg.tenantId,
+          _isDemo:      false,
+          _loading:     false
+        });
+        _menuCfg = merged;
+        updateMenuHeader(merged);
+        renderPromoBanners(merged);
+        if (MenuState.menu.length) {
+          buildCategoryTabs(merged);
+          renderMenu(merged, document.getElementById("menuSearch")?.value.trim() || "", MenuState.activeCategory);
         }
-        const profile = val.profile || {};
-        const config  = val.config || {};
-        const merged  = TenantEngine.updateConfig({ ...profile, ...config, tenantId: cfg.tenantId, _isDemo: false, _loading: false });
+      });
+
+      db.ref(`tenants/${cfg.tenantId}/config`).on("value", (snap) => {
+        const config = snap.val();
+        if (!config) return;
+        const merged = TenantEngine.updateConfig({
+          ...TenantEngine.getConfig(),
+          primaryColor:   config.primaryColor,
+          bgColor:        config.bgColor,
+          cardColor:      config.cardColor,
+          textColor:      config.textColor,
+          secondaryColor: config.secondaryColor,
+          accentColor:    config.accentColor,
+          mutedColor:     config.mutedColor,
+          fontHeading:    config.fontHeading,
+          fontBody:       config.fontBody,
+          heroImage:      config.heroImage || TenantEngine.getConfig()?.heroImage,
+          logoUrl:        config.logoUrl   || TenantEngine.getConfig()?.logoUrl,
+          logo:           config.logo      || TenantEngine.getConfig()?.logo,
+          categories:     config.categories,
+          currencySymbol: config.currencySymbol || "₹",
+          banners:        config.banners,
+          tenantId:       cfg.tenantId,
+          _isDemo:        false,
+          _loading:       false
+        });
         _menuCfg = merged;
         TenantEngine.applyTheme(merged);
         TenantEngine.loadFonts(merged);
@@ -134,6 +167,7 @@ document.addEventListener("DOMContentLoaded", () => {
           renderMenu(merged, document.getElementById("menuSearch")?.value.trim() || "", MenuState.activeCategory);
         }
       });
+
     } catch (e) {
       console.warn("Tenant metadata listener notice:", e);
     }
