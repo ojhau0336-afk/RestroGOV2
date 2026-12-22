@@ -293,6 +293,58 @@ function setupCallWaiter(cfg) {
   loadWaiterNumbers();
 }
 
+// ── ADDON MODAL ──
+window.showAddonModal = function(itemId) {
+  const item = MenuState.menu.find(i => i.id === itemId);
+  if (!item) return;
+  const cfg = TenantEngine.getConfig();
+  const sym = cfg?.currencySymbol || "₹";
+  const addons = item.addons || [];
+
+  const existing = document.getElementById("addonModal");
+  if (existing) existing.remove();
+
+  const modal = document.createElement("div");
+  modal.id = "addonModal";
+  modal.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:3000;display:flex;align-items:flex-end;justify-content:center;padding:20px";
+  modal.innerHTML = `
+    <div style="background:var(--card);border-radius:20px 20px 0 0;padding:24px;width:100%;max-width:480px;border:1px solid var(--border);max-height:80vh;overflow-y:auto">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+        <h3 style="font-size:17px;font-weight:800;margin:0">${sanitize(item.name)}</h3>
+        <button onclick="document.getElementById('addonModal').remove()" style="background:rgba(255,255,255,0.08);border:1px solid var(--border);color:var(--muted);width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:16px">✕</button>
+      </div>
+      <div style="font-size:14px;font-weight:800;color:var(--primary);margin-bottom:16px">${sym}${Number(item.price).toLocaleString("en-IN")}</div>
+
+      ${addons.length ? `
+        <div style="margin-bottom:16px">
+          <div style="font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px">Extra Options (Optional)</div>
+          ${addons.map((a, i) => `
+            <label style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:10px;margin-bottom:8px;cursor:pointer">
+              <div style="display:flex;align-items:center;gap:10px">
+                <input type="checkbox" id="addon-${i}" style="width:18px;height:18px;cursor:pointer;accent-color:var(--primary)"/>
+                <span style="font-size:14px;font-weight:600">${sanitize(a.name)}</span>
+              </div>
+              <span style="font-size:14px;font-weight:700;color:var(--primary)">+${sym}${Number(a.price||0).toLocaleString("en-IN")}</span>
+            </label>`).join("")}
+        </div>` : ""}
+
+      <button onclick="confirmAddToCart('${itemId}')"
+        style="width:100%;padding:14px;border-radius:50px;background:var(--primary);color:#fff;border:none;font-size:15px;font-weight:800;cursor:pointer;margin-top:4px">
+        Add to Cart →
+      </button>
+    </div>`;
+  document.body.appendChild(modal);
+};
+
+window.confirmAddToCart = function(itemId) {
+  const item = MenuState.menu.find(i => i.id === itemId);
+  if (!item) return;
+  const addons = item.addons || [];
+  const selectedAddons = addons.filter((a, i) => document.getElementById(`addon-${i}`)?.checked);
+  document.getElementById("addonModal")?.remove();
+  CartManager.addItemById(itemId, selectedAddons);
+};
+
 // Global function called from picker modal
 window.sendWaiterMsg = function(i) {
   const waiter = window._rg_waiterList?.[i];
@@ -517,7 +569,7 @@ function renderFoodCard(item, cfg) {
                 <span class="qty-display" id="qty-${item.id}">${inCart}</span>
                 <button class="qty-btn" onclick="CartManager.changeQty('${item.id}', 1)" aria-label="Increase quantity">+</button>
               </div>`
-            : `<button class="add-to-cart-btn" onclick="CartManager.addItemById('${item.id}')" ${isUnavail ? "disabled" : ""}>${isUnavail ? "Unavailable" : "Add +"}</button>`
+            : `<button class="add-to-cart-btn" onclick="${item.addons && item.addons.length ? `showAddonModal('${item.id}')` : `CartManager.addItemById('${item.id}')`}" ${isUnavail ? "disabled" : ""}>${isUnavail ? "Unavailable" : "Add +"}</button>`
           }
         </div>
       </div>
@@ -554,22 +606,34 @@ const CartManager = (() => {
     if (btn) btn.disabled = items.length === 0;
   }
 
-  function addItemById(id) {
+  function addItemById(id, selectedAddons = []) {
     load();
     const item = MenuState.menu.find(i => i.id === id);
     if (!item || item.available === false) return;
 
-    const existing = items.find(i => i.id === item.id);
+    const addonTotal = selectedAddons.reduce((s, a) => s + (Number(a.price)||0), 0);
+    const addonNames = selectedAddons.map(a => a.name).join(", ");
+    const cartKey    = selectedAddons.length ? `${item.id}__${selectedAddons.map(a=>a.name).join("_")}` : item.id;
+
+    const existing = items.find(i => i.cartKey === cartKey);
     if (existing) {
       existing.qty++;
     } else {
-      items.push({ id: item.id, name: item.name, price: item.price, img: item.img, qty: 1 });
+      items.push({
+        id:       item.id,
+        cartKey,
+        name:     selectedAddons.length ? `${item.name} (${addonNames})` : item.name,
+        price:    item.price + addonTotal,
+        img:      item.img,
+        qty:      1,
+        addons:   selectedAddons
+      });
     }
     save();
     updateCount();
     renderCartItems();
     if (_menuCfg) renderMenu(_menuCfg, document.getElementById("menuSearch")?.value.trim() || "", MenuState.activeCategory);
-    Toast.success(`${item.name} added to cart`);
+    Toast.success(`${item.name} added to cart${selectedAddons.length ? " with extras" : ""}`);
   }
 
   function addItem(itemJSON) {

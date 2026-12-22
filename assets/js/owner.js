@@ -550,6 +550,7 @@ const OwnerApp = (() => {
     document.getElementById("itemVeg").value = "true";
     document.getElementById("itemPopular").value = "false";
     document.getElementById("itemAvailable").value = "true";
+    renderAddonFields([]);
     openModal("itemModal");
   }
 
@@ -566,7 +567,44 @@ const OwnerApp = (() => {
     document.getElementById("itemVeg").value              = String(item.veg!==false);
     document.getElementById("itemPopular").value          = String(!!item.popular);
     document.getElementById("itemAvailable").value        = String(item.available!==false);
+    renderAddonFields(item.addons || []);
     openModal("itemModal");
+  }
+
+  function renderAddonFields(addons) {
+    const container = document.getElementById("addonsContainer");
+    if (!container) return;
+    const list = addons.length ? addons : [];
+    container.innerHTML = list.map((a, i) => `
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+        <input type="text" placeholder="Option name (e.g. Extra Roti)" class="form-input addon-name" value="${sanitize(a.name||"")}" style="flex:2"/>
+        <input type="number" placeholder="₹ Price" class="form-input addon-price" value="${a.price||""}" min="0" style="flex:1"/>
+        <button type="button" onclick="this.parentElement.remove()" style="background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.3);color:#ef4444;border-radius:8px;padding:8px 10px;cursor:pointer;font-size:13px;flex-shrink:0">🗑️</button>
+      </div>`).join("");
+  }
+
+  function addAddonField() {
+    const container = document.getElementById("addonsContainer");
+    if (!container) return;
+    const div = document.createElement("div");
+    div.style.cssText = "display:flex;gap:8px;align-items:center;margin-bottom:8px";
+    div.innerHTML = `
+      <input type="text" placeholder="Option name (e.g. Extra Roti)" class="form-input addon-name" style="flex:2"/>
+      <input type="number" placeholder="₹ Price" class="form-input addon-price" value="" min="0" style="flex:1"/>
+      <button type="button" onclick="this.parentElement.remove()" style="background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.3);color:#ef4444;border-radius:8px;padding:8px 10px;cursor:pointer;font-size:13px;flex-shrink:0">🗑️</button>`;
+    container.appendChild(div);
+  }
+
+  function getAddonsFromForm() {
+    const names  = document.querySelectorAll("#addonsContainer .addon-name");
+    const prices = document.querySelectorAll("#addonsContainer .addon-price");
+    const addons = [];
+    names.forEach((nameEl, i) => {
+      const name  = nameEl.value.trim();
+      const price = parseFloat(prices[i]?.value) || 0;
+      if (name) addons.push({ name, price });
+    });
+    return addons;
   }
 
   function closeItemModal() { closeModal("itemModal"); }
@@ -583,7 +621,7 @@ const OwnerApp = (() => {
     const editId  = document.getElementById("editItemId")?.value;
 
     if (!name || isNaN(price) || price < 0) { Toast.error("Name and valid price are required"); return; }
-    const item = { name, price, desc, img, cat, veg, popular, available:avail };
+    const item = { name, price, desc, img, cat, veg, popular, available:avail, addons: getAddonsFromForm() };
 
     if (cfg._isDemo) {
       if (editId) { const idx=menuItems.findIndex(i=>i.id===editId); if(idx>-1) menuItems[idx]={id:editId,...item}; }
@@ -1134,7 +1172,7 @@ const OwnerApp = (() => {
   return {
     init, switchTab,
     filterOrders, resetFilters, exportOrders,
-    openAddItemModal, openEditItemModal, closeItemModal, saveItem, deleteItem,
+    openAddItemModal, openEditItemModal, closeItemModal, saveItem, deleteItem, addAddonField,
     handleLogoUpload, saveLogo, handleBannerUpload, applyBannerUrl, saveBanner,
     previewColor, syncColorFromHex, saveColors, applyPreset, saveBusinessInfo,
     addTable, deleteTable, downloadQR, applyQrBaseUrl, resetQrBaseUrl,

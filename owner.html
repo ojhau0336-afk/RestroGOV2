@@ -468,6 +468,17 @@
         </select>
       </div>
     </div>
+
+    <!-- Add-ons -->
+    <div class="form-group">
+      <label>Add-ons / Extra Options <span style="font-size:11px;color:var(--muted)">(customer order karte waqt choose kar sakta hai)</span></label>
+      <div id="addonsContainer">
+        <!-- Populated by JS -->
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="OwnerApp.addAddonField()" style="margin-top:8px">+ Add Option</button>
+      <small style="color:var(--muted);font-size:11px;display:block;margin-top:4px">Example: Extra Roti ₹20, Extra Egg ₹15, Extra Cheese ₹30</small>
+    </div>
+
     <input type="hidden" id="editItemId"/>
   </div>
   <div class="modal-footer">
