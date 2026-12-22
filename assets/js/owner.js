@@ -308,6 +308,7 @@ const OwnerApp = (() => {
     if (tabName === "orders")   renderAllOrders();
     if (tabName === "overview") { renderOverviewStats(); renderRecentOrders(); renderBestSellers(); }
     if (tabName === "settings") loadWaiters();
+    if (tabName === "menu")     { renderMenuMgmt(); populateCategorySelect(); }
   }
 
   /* ─── ORDERS ─── */
